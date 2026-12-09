@@ -67,7 +67,7 @@ export function SegmentedSource({ text, vagueHits, activeSpan }: Props) {
         s.kind === 'plain' ? (
           <span key={s.key}>{s.text}</span>
         ) : s.kind === 'vague' ? (
-          <span key={s.key} data-hl="vague" className="hl-vague">
+          <span key={s.key} data-hl="vague" title={vagueHits.find((h) => h.span[0] <= s.key && h.span[1] > s.key)?.note} className="hl-vague">
             {s.text}
           </span>
         ) : (

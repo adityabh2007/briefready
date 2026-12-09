@@ -17,7 +17,7 @@ export function BriefView({ brief, onPinQuote }: Props) {
   const [edits, setEdits] = useState<Record<string, string>>({});
 
   const allFields = brief.sections.flatMap((s) => s.fields);
-  const done = allFields.filter((f) => f.status === 'confirmed').length;
+  const done = allFields.filter((f) => f.status === 'confirmed' && !(f.key in edits)).length;
   const open = allFields.length - done;
 
   return (
@@ -31,7 +31,7 @@ export function BriefView({ brief, onPinQuote }: Props) {
 
       {brief.sections.map((section) => (
         <section key={section.category} className="rounded-xl border border-slate-200 bg-white p-3">
-          <h3 className="mb-2 text-sm font-semibold text-slate-800">{section.title}</h3>
+          <h3 className="mb-2 text-sm font-semibold text-slate-800">{section.title} <span className="text-xs font-normal text-slate-500">{section.fields.filter((f) => f.status === 'confirmed' && !(f.key in edits)).length}/{section.fields.length} confirmed</span></h3>
           {section.fields.length === 0 ? (
             <p className="text-xs italic text-slate-400">Nothing captured for this dimension.</p>
           ) : (
@@ -39,7 +39,7 @@ export function BriefView({ brief, onPinQuote }: Props) {
               {section.fields.map((f) => (
                 <BriefFieldRow
                   key={f.key}
-                  field={f}
+                  field={f.key in edits ? { ...f, status: 'to_be_confirmed' } : f}
                   value={edits[f.key] ?? f.value}
                   onChange={(v) => setEdits((e) => ({ ...e, [f.key]: v }))}
                   onPin={() => f.quoteId !== null && onPinQuote(f.quoteId)}
@@ -98,6 +98,7 @@ function BriefFieldRow({
         </div>
       </div>
       <input
+        aria-label={field.label}
         value={value}
         placeholder="To be confirmed…"
         onChange={(e) => onChange(e.target.value)}

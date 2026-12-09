@@ -25,8 +25,8 @@ export interface LlmFinding {
   /** Question to send the client; required for Missing/Unclear, null for Confirmed. */
   clarification_question: string | null;
   /**
-   * For `Missing` findings only: the key of the fixed scoping-checklist item
-   * this row was generated against (one of `SCOPING_CHECKLIST`). Null otherwise.
+   * For findings addressing a fixed checklist decision: the key of the fixed scoping-checklist item
+   * this row was generated against (one of `SCOPING_CHECKLIST`). Null when no checklist decision applies.
    * This keeps Missing generation anchored to the checklist, not model intent.
    */
   item_key: string | null;

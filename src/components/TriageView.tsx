@@ -33,7 +33,7 @@ export function TriageView({ findings, vagueHits, activeFinding, onPin }: Props)
     <div className="space-y-4">
       {CATEGORY_ORDER.filter((c) => findings.some((f) => f.category === c)).map((c) => (
         <div key={c}>
-          <h3 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">{c}</h3>
+          <h3 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">{c === 'DatesAndTimeline' ? 'Dates & timeline' : c}</h3>
           <ul className="space-y-1.5">
             {findings.filter((f) => f.category === c).map((f) => {
               const pinnable = f.status !== 'Missing' && f.span !== null;

@@ -20,3 +20,7 @@ body {
 .hl-quote-active {
   @apply rounded bg-emerald-400/80 px-0.5 text-emerald-950 ring-2 ring-emerald-500;
 }
+
+button, input, textarea { transition: border-color 150ms, background-color 150ms; }
+button:focus-visible { outline: 2px solid #059669; outline-offset: 3px; }
+body { background: radial-gradient(ellipse at top left, #ecfdf5, transparent 55%), #f8fafc; min-height: 100vh; }

@@ -15,6 +15,7 @@ import type {
   GuardrailReport,
   ProviderOptions,
 } from './types';
+import { SCOPING_CHECKLIST } from './vagueness';
 import { SourceBuffer } from './sourceBuffer';
 import type { VaguenessHit } from './vagueness';
 
@@ -63,15 +64,28 @@ export async function runPipeline(
 ): Promise<PipelineResult> {
   // 1–2. Input layer + preprocessing: freeze the buffer, warn on truncation.
   const sourceBuffer = new SourceBuffer(rawInput);
+  sourceBuffer.validateInput();
+  if ([...rawInput].some(char => char.charCodeAt(0) > 127)) opts?.onWarning?.('English-first analysis: review non-English text carefully.');
   const budgetWarning = sourceBuffer.tokenBudgetWarning();
   if (budgetWarning) opts?.onWarning?.(budgetWarning);
 
   // 3. LLM extraction (MockProvider by default — works fully offline).
-  const rawFindings = await provider.extractFindings(rawInput, opts);
+  const rawFindings = sourceBuffer.hasContext() ? await provider.extractFindings(rawInput, opts) : [];
 
   // 4. Guardrail: drop unsupported / unverifiable entries.
   const report = runGuardrail(sourceBuffer, rawFindings);
 
+  if (!report.noContext) {
+    for (const item of SCOPING_CHECKLIST) {
+      if (report.findings.some(f => f.item_key === item.key)) continue;
+      report.findings.push({
+        id: report.findings.length, category: item.category, status: 'Missing',
+        exact_quote: null, span: null, item_key: item.key,
+        risk_note: item.label + ': not verified; please confirm',
+        clarification_question: item.question,
+      });
+    }
+  }
   // 5. Assembler: brief sections, defaults, ranked questions.
   const brief = assembleFindings(report.findings, report.droppedCount);
 

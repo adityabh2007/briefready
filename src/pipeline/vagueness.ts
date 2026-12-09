@@ -8,6 +8,8 @@
  *     (never against the model's interpretation of client intent).
  */
 
+import type { Category } from './types';
+
 export interface VagueTerm {
   /** Match key, lowercased, word-boundaried. */
   term: string;
@@ -37,15 +39,15 @@ export const VAGUE_LEXICON: VagueTerm[] = [
 ];
 
 /** Fixed checklist: open decisions that a scope always has. LLM `Missing` findings are drawn from here only. */
-export const SCOPING_CHECKLIST: { key: string; label: string; question: string }[] = [
-  { key: 'page_count', label: 'Page / screen count', question: 'How many pages (or screens) does this need, and can you list them?' },
-  { key: 'content_owner', label: 'Content owner', question: 'Who provides the final text/images, and when will they be ready?' },
-  { key: 'host_provider', label: 'Hosting / platform', question: 'Where will this be hosted, and is there an existing account we should use?' },
-  { key: 'deadline', label: 'Deadline', question: 'What is the firm delivery date, and are there intermediate milestones?' },
-  { key: 'acceptance_criteria', label: 'Acceptance criteria', question: 'What does “done” look like? Can you define how you will test each deliverable?' },
-  { key: 'budget', label: 'Budget / commercial terms', question: 'What is the budget range or preferred engagement model (fixed quote, retainer, hourly)?' },
-  { key: 'revision_rounds', label: 'Revision rounds', question: 'How many rounds of revisions are included in the price, and what counts as a new request?' },
-  { key: 'success_metric', label: 'Success metric', question: 'How will you measure that this worked? (traffic, conversions, sign-ups, …)' },
+export const SCOPING_CHECKLIST: { key: string; category: Category; label: string; question: string }[] = [
+  { key: 'page_count', category: 'Deliverables', label: 'Page / screen count', question: 'How many pages (or screens) does this need, and can you list them?' },
+  { key: 'content_owner', category: 'Responsibilities', label: 'Content owner', question: 'Who provides the final text/images, and when will they be ready?' },
+  { key: 'host_provider', category: 'Constraints', label: 'Hosting / platform', question: 'Where will this be hosted, and is there an existing account we should use?' },
+  { key: 'deadline', category: 'DatesAndTimeline', label: 'Deadline', question: 'What is the firm delivery date, and are there intermediate milestones?' },
+  { key: 'acceptance_criteria', category: 'Features', label: 'Acceptance criteria', question: 'What does “done” look like? Can you define how you will test each deliverable?' },
+  { key: 'budget', category: 'Constraints', label: 'Budget / commercial terms', question: 'What is the budget range or preferred engagement model (fixed quote, retainer, hourly)?' },
+  { key: 'revision_rounds', category: 'Constraints', label: 'Revision rounds', question: 'How many rounds of revisions are included in the price, and what counts as a new request?' },
+  { key: 'success_metric', category: 'Features', label: 'Success metric', question: 'How will you measure that this worked? (traffic, conversions, sign-ups, …)' },
 ];
 
 export interface VaguenessHit {

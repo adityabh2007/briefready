@@ -1,4 +1,5 @@
 import type { LlmFinding, VerifiedFinding, GuardrailReport } from './types';
+import { SCOPING_CHECKLIST } from './vagueness';
 import { SourceBuffer } from './sourceBuffer';
 
 /**
@@ -27,8 +28,11 @@ export function runGuardrail(buffer: SourceBuffer, raw: LlmFinding[]): Guardrail
     kept.push({ ...f, exact_quote, span, id: kept.length });
   };
 
-  for (const f of raw) {
+  for (let f of raw) {
     if (f.status === 'Missing') {
+      const item = SCOPING_CHECKLIST.find((item) => item.key === f.item_key);
+      if (!item) { dropped += 1; continue; }
+      f = { ...f, category: item.category, risk_note: item.label + ': to be confirmed', clarification_question: item.question };
       const key = `missing:${f.item_key ?? 'unkeyed'}`;
       if (seen.has(key)) {
         dropped += 1;
@@ -57,7 +61,7 @@ export function runGuardrail(buffer: SourceBuffer, raw: LlmFinding[]): Guardrail
       continue;
     }
     seen.add(key);
-    push(f, quote, span);
+    push(f, buffer.rawSpan(span), span);
   }
 
   return { findings: kept, droppedCount: dropped, noContext: false };

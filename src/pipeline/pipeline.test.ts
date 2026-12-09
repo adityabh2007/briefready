@@ -54,7 +54,7 @@ describe('runPipeline (end-to-end, offline)', () => {
       FIXTURES[0].input,
     );
     expect(res.report.droppedCount).toBe(1);
-    expect(res.report.findings).toHaveLength(0);
-    expect(res.brief.questions).toHaveLength(0);
+    expect(res.report.findings.every(f => f.status === 'Missing')).toBe(true);
+    expect(res.brief.questions).toHaveLength(8);
   });
 });

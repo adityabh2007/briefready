@@ -68,7 +68,7 @@ function toField(f: VerifiedFinding): BriefField {
       return {
         key: `${f.category.toLowerCase()}-${f.id}`,
         label: fieldLabelFor(f),
-        value: f.risk_note || (f.exact_quote ?? ''),
+        value: f.exact_quote ?? '',
         status: 'confirmed',
         quoteId: f.span ? f.id : null,
       };
@@ -76,7 +76,7 @@ function toField(f: VerifiedFinding): BriefField {
       return {
         key: `${f.category.toLowerCase()}-${f.id}`,
         label: fieldLabelFor(f),
-        value: f.risk_note || (f.exact_quote ?? ''),
+        value: '',
         status: 'unclear',
         quoteId: f.span ? f.id : null,
         question: f.clarification_question ?? undefined,
@@ -128,7 +128,7 @@ export function rankQuestions(findings: VerifiedFinding[]): RankedQuestion[] {
 export function renderClientMessage(brief: AssembledBrief): string {
   const lines: string[] = ['Hi — a few quick things so we can lock scope:', ''];
   brief.questions.forEach((q, i) => {
-    lines.push(`${i + 1}. ${q.finding.clarification_question}  (from: “${q.finding.category} — ${q.finding.risk_note}”)`);
+    lines.push(`${i + 1}. ${q.finding.clarification_question}`);
   });
   lines.push('', 'Thanks!');
   return lines.join('\n');

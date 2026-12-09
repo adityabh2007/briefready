@@ -36,6 +36,7 @@ export default function App() {
     setBusy(true);
     setError(null);
     setPinned(null);
+    setResult(null);
     try {
       const p: FindingProvider =
         provider === 'gemini'
@@ -56,8 +57,9 @@ export default function App() {
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-6">
-      <header className="mb-5">
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">BriefReady</h1>
+      <header className="mb-8 border-b border-slate-200 pb-6">
+        <p className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-emerald-700">A clearer start to every project</p>
+        <h1 className="text-4xl font-bold tracking-tight text-slate-900">BriefReady</h1>
         <p className="mt-1 text-sm text-slate-500">
           Paste a client's first message. Get a grounded, editable brief and a prioritised list of
           clarification questions — nothing is assumed, every fact traces back to a quote.
@@ -83,6 +85,7 @@ export default function App() {
           {FIXTURES.map((f) => (
             <button
               key={f.id}
+              disabled={busy}
               type="button"
               onClick={() => {
                 setInput(f.input);
@@ -104,18 +107,21 @@ export default function App() {
                 onClick={() => setProvider('mock')}
                 className={`px-3 py-1.5 font-medium ${provider === 'mock' ? 'bg-slate-800 text-white' : 'bg-white text-slate-600'}`}
               >
-                Mock (offline)
+                Sample demo
               </button>
               <button
                 type="button"
                 onClick={() => setProvider('gemini')}
                 className={`px-3 py-1.5 font-medium ${provider === 'gemini' ? 'bg-slate-800 text-white' : 'bg-white text-slate-600'}`}
               >
-                Free Gemini
+                Gemini API
               </button>
             </div>
             {provider === 'gemini' && (
               <input
+                type="password"
+                aria-label="Gemini API key"
+                autoComplete="off"
                 value={geminiKey}
                 onChange={(e) => setGeminiKey(e.target.value)}
                 placeholder="Gemini API key (free from aistudio.google.com)"
@@ -124,9 +130,10 @@ export default function App() {
             )}
             {provider === 'gemini' && (
               <input
+                aria-label="Gemini model"
                 value={geminiModel}
                 onChange={(e) => setGeminiModel(e.target.value)}
-                placeholder="model (default gemini-2.0-flash)"
+                placeholder="model (default from environment or gemini-2.5-flash)"
                 className="w-52 rounded-lg border border-slate-200 px-2.5 py-1.5 outline-none focus:ring-2 focus:ring-emerald-300"
               />
             )}
@@ -141,13 +148,15 @@ export default function App() {
           </button>
         </div>
         <p className="mt-2 text-[11px] text-slate-400">
-          Nothing is stored — client messages stay in this browser session and are sent only to the
-          selected model provider in transit.
+          BriefReady keeps no database. Gemini mode sends your message to Google, subject to its data policies.
+          English-first analysis; review all findings before sharing.
         </p>
       </div>
 
+      <p className="mt-3 text-xs text-slate-500">{input.trim() ? input.trim().split(/\s+/).length : 0} words · Up to 1,500 words · {provider === 'mock' ? 'Choose a sample to explore. Use Gemini for your own messages.' : 'Your key stays in this tab.'}</p>
+      {!result && !busy && <div className="my-8 grid gap-4 sm:grid-cols-3">{['01 · Inspect the evidence', '02 · Resolve the unknowns', '03 · Send better questions'].map((label) => <div key={label} className="rounded-xl border border-slate-200 bg-white/70 p-5 text-sm font-medium text-slate-600">{label}</div>)}</div>}
       {error && (
-        <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-800">
+        <div role="status" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-800">
           {error}
         </div>
       )}
@@ -204,7 +213,7 @@ export default function App() {
                 onPin={(f) => setPinned(f ? f.id : null)}
               />
             )}
-            {tab === 'brief' && <BriefView brief={result.brief} onPinQuote={(id) => setPinned(id)} />}
+            <div hidden={tab !== 'brief'}><BriefView brief={result.brief} onPinQuote={(id) => setPinned(id)} /></div>
             {tab === 'questions' && (
               <QuestionsView
                 brief={result.brief}

@@ -21,14 +21,24 @@ The app works **fully offline** out of the box (default `MockProvider` + bundled
 
 ## Using the free Gemini API
 
-To use a real model, get a free key from [Google AI Studio](https://aistudio.google.com/app/apikey) and either:
+To use a real model, get a key from [Google AI Studio](https://aistudio.google.com/app/apikey)
+and paste it into the Gemini field. Keys are session-only and are **never read into the
+browser bundle from environment variables**. For local integration tests only, set
+`VITE_GEMINI_API_KEY` in ignored `.env`; optionally set `VITE_GEMINI_MODEL`.
+The model can also be overridden in the UI.
 
-- copy `.env.example` to `.env` and set `VITE_GEMINI_API_KEY` (and optionally `VITE_GEMINI_MODEL`), restart `npm run dev`; or
-- paste the key directly into the **Free Gemini** field in the UI.
+Google's [rate limits](https://ai.google.dev/gemini-api/docs/rate-limits) vary by
+project, model and usage tier; inspect your account's active limits in AI Studio.
+A 429 response requires waiting, changing models/providers, or an appropriate
+billing/quota change. There is no universal guaranteed free-tier RPM/RPD.
+The default remains `gemini-2.5-flash`; verify access before demos and consult
+[model deprecations](https://ai.google.dev/gemini-api/docs/deprecations).
 
-The call goes straight from the browser to `generativelanguage.googleapis.com` (CORS-enabled, no backend). The key is held in the browser and used in transit only; **no client message is stored anywhere** (stateless by design).
-
-> **Quota note:** the free (non-billed) tier has low request limits (order of a few requests/minute and a few hundred/day — check Google's current rate-limit page). That is enough for dev and demos; a billed key or swapping providers (the `FindingProvider` interface) is the fix for real usage.
+BriefReady uses no database, cookies, local storage or analytics for client messages.
+Refresh discards messages, edits and the entered key. Gemini mode sends the message
+and key over HTTPS to Google. Provider retention and data use are governed by
+[Google's API terms](https://ai.google.dev/gemini-api/terms); free-tier data may be
+used to improve products. Offline samples make no model request.
 
 ## Architecture
 
@@ -59,7 +69,7 @@ npm run build
 ## AI disclosure (Round 2 submission requirement)
 
 AI-assisted coding was used throughout construction. Model parameters used by the product:
-Gemini `gemini-2.0-flash` (default, `VITE_GEMINI_MODEL`), temperature `0.1`, JSON structured output
+Gemini `gemini-2.5-flash` (default, `VITE_GEMINI_MODEL`), temperature `0.1`, JSON structured output
 via `responseSchema`. Exact quotes are verified by the deterministic guardrail; `Missing` findings are
 generated against a fixed scoping checklist, not against model interpretation of client intent.
 
@@ -69,3 +79,55 @@ generated against a fixed scoping checklist, not against model interpretation of
 - One message at a time; no thread tracking.
 - Vagueness vocabulary is English-first.
 - Free-tier API quota is low (see above).
+
+## Round 2 verification and evaluation
+
+Requirements: Node.js 22.12+ and npm. CI runs lint, tests and production build.
+
+```bash
+npm run lint
+npm test
+npm run build
+npm run evaluate
+BRIEFREADY_LIVE=1 npm run test:live  # opt-in; uses local .env, sends only synthetic text
+```
+
+| Measurement | Result | Scope |
+|---|---:|---|
+| Quote grounding | 13/13 (100%) | Three usable sample fixtures |
+| Unsupported prefilled facts | 0/6 (0%) | Same fixtures; quote support, not semantic correctness |
+| Vagueness precision | 10/10 (100%) | Five separately labeled synthetic messages |
+| Vagueness recall | 10/12 (83.3%) | Misses “intuitive” and “user-friendly” |
+| Live extraction | 8.586 seconds, 0 dropped | One synthetic 467-word Gemini request |
+
+Labels in `src/pipeline/evaluation.test.ts` were manually specified by the coding
+agent, independently of detector output; they are not an independent human evaluation.
+Run `npm run evaluate` to reproduce the counts. Sample fixture processing took
+15 ms in one local run. Live timing is one observation, not an SLA. The live
+integration test is skipped in normal CI to avoid secrets and network dependence.
+The email fixture deliberately includes one unsupported Netlify quote to exercise dropping.
+
+Unicode NFKC and lowercase matching map back to raw source offsets. Input is limited
+to 1,500 words, 16,000 characters and a conservative estimated 6,000-token budget.
+Oversized input is rejected, never silently truncated (a deliberate change from the plan).
+No-context checks reject short, numeric/punctuation-only, and repeated-word messages.
+They are a heuristic, not a language-understanding classifier.
+
+All unverified checklist decisions default to confirmation questions. Quoted findings
+can identify their checklist key; without that evidence the checklist stays open,
+even when a human might consider it answered. Classification still needs review.
+Requests share a 15-second timeout across the initial call and one schema retry.
+No retry is made for HTTP failures. No model error body or API key is logged.
+
+Codex assisted implementation, synthetic labels and tests. Its exact coding model
+and sampling parameters were not exposed. Product extraction uses temperature 0.1,
+JSON schema output and deterministic quote verification. No other construction
+AI tool is known from this session; the author should supplement earlier tool usage.
+
+## Round 2 scope status
+
+Non-UI implementation covers scaffold/CI/lint, deterministic core, real provider,
+hardening, evaluation, privacy documentation and MIT licensing. UI acceptance,
+screenshots and browser accessibility/clipboard testing are explicitly deferred
+at the author's request. Public publication and CI status are recorded in the
+completion message after verification.
