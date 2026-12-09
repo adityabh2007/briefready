@@ -34,13 +34,13 @@ export function QuestionsView({ brief, clientMessage, onPin }: Props) {
           <button
             type="button"
             onClick={() => copy(clientMessage, 'all')}
-            className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500"
+            className="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800"
           >
             {copied === 'all' ? 'Copied ✓' : 'Copy all as message'}
           </button>
         </div>
         {brief.questions.length === 0 ? (
-          <p className="px-3 py-4 text-xs italic text-slate-400">
+          <p className="px-3 py-4 text-xs italic text-slate-600">
             No open questions — every dimension was confirmed in the message.
           </p>
         ) : (
@@ -53,7 +53,7 @@ export function QuestionsView({ brief, clientMessage, onPin }: Props) {
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="text-sm text-slate-800">{q.finding.clarification_question}</p>
-                    <p className="mt-0.5 text-xs text-slate-500">
+                    <p className="mt-0.5 text-xs text-slate-600">
                       {q.finding.category} · {q.finding.status} · {q.finding.risk_note}
                     </p>
                   </div>
@@ -61,7 +61,7 @@ export function QuestionsView({ brief, clientMessage, onPin }: Props) {
                     <button
                       type="button"
                       onClick={() => onPin(q.finding.id)}
-                      className="shrink-0 text-[11px] text-emerald-600 hover:underline"
+                      className="shrink-0 text-[11px] text-emerald-700 hover:underline"
                     >
                       pin quote
                     </button>
@@ -69,7 +69,7 @@ export function QuestionsView({ brief, clientMessage, onPin }: Props) {
                   <button
                     type="button"
                     onClick={() => copy(q.finding.clarification_question!, q.id)}
-                    className="shrink-0 text-[11px] text-slate-500 hover:underline"
+                    className="shrink-0 text-[11px] text-slate-600 hover:underline"
                   >
                     {copied === q.id ? 'copied ✓' : 'copy'}
                   </button>
@@ -82,7 +82,7 @@ export function QuestionsView({ brief, clientMessage, onPin }: Props) {
 
       {clientMessage && (
         <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-          <p className="mb-1 text-xs font-semibold text-slate-500">Ready-to-send message</p>
+          <p className="mb-1 text-xs font-semibold text-slate-600">Ready-to-send message</p>
           <pre className="whitespace-pre-wrap rounded-lg bg-white p-3 text-xs leading-6 text-slate-700 shadow-sm">
             {clientMessage}
           </pre>

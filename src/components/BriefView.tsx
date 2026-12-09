@@ -1,3 +1,4 @@
+import { exportBrief } from '@/pipeline/exportBrief';
 import { useState } from 'react';
 import type { AssembledBrief, BriefField } from '@/pipeline/types';
 
@@ -8,10 +9,11 @@ import type { AssembledBrief, BriefField } from '@/pipeline/types';
  */
 interface Props {
   brief: AssembledBrief;
+  clientMessage: string;
   onPinQuote: (findingId: number) => void;
 }
 
-export function BriefView({ brief, onPinQuote }: Props) {
+export function BriefView({ brief, clientMessage, onPinQuote }: Props) {
   // Keep user edits session-local: seed values from the assembled brief, then
   // let the user override. `useState` initialiser runs once per brief.
   const [edits, setEdits] = useState<Record<string, string>>({});
@@ -20,8 +22,18 @@ export function BriefView({ brief, onPinQuote }: Props) {
   const done = allFields.filter((f) => f.status === 'confirmed' && !(f.key in edits)).length;
   const open = allFields.length - done;
 
+  function download() {
+    const url = URL.createObjectURL(new Blob([exportBrief(brief, edits, clientMessage)], { type: 'text/markdown;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'briefready-brief.md';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
   return (
     <div className="space-y-4">
+      <button type="button" onClick={download} className="rounded-lg bg-emerald-700 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-800">Download brief (.md)</button>
       <div className="flex items-center gap-3 rounded-lg bg-slate-100 px-3 py-2 text-xs text-slate-600">
         <span className="font-semibold text-slate-700">Checklist</span>
         <span>{done} confirmed</span>
@@ -31,9 +43,9 @@ export function BriefView({ brief, onPinQuote }: Props) {
 
       {brief.sections.map((section) => (
         <section key={section.category} className="rounded-xl border border-slate-200 bg-white p-3">
-          <h3 className="mb-2 text-sm font-semibold text-slate-800">{section.title} <span className="text-xs font-normal text-slate-500">{section.fields.filter((f) => f.status === 'confirmed' && !(f.key in edits)).length}/{section.fields.length} confirmed</span></h3>
+          <h3 className="mb-2 text-sm font-semibold text-slate-800">{section.title} <span className="text-xs font-normal text-slate-600">{section.fields.filter((f) => f.status === 'confirmed' && !(f.key in edits)).length}/{section.fields.length} confirmed</span></h3>
           {section.fields.length === 0 ? (
-            <p className="text-xs italic text-slate-400">Nothing captured for this dimension.</p>
+            <p className="text-xs italic text-slate-600">Nothing captured for this dimension.</p>
           ) : (
             <ul className="space-y-2">
               {section.fields.map((f) => (
@@ -74,7 +86,7 @@ function BriefFieldRow({
         unclear
       </span>
     ) : (
-      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500 ring-1 ring-slate-300">
+      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600 ring-1 ring-slate-300">
         to be confirmed
       </span>
     );
@@ -88,7 +100,7 @@ function BriefFieldRow({
             <button
               type="button"
               onClick={onPin}
-              className="text-[11px] text-emerald-600 hover:underline"
+              className="text-[11px] text-emerald-700 hover:underline"
               title="Show the source quote"
             >
               pin quote
@@ -109,7 +121,7 @@ function BriefFieldRow({
         }`}
       />
       {field.question && (
-        <p className="mt-1 text-xs italic text-slate-500">Q: {field.question}</p>
+        <p className="mt-1 text-xs italic text-slate-600">Q: {field.question}</p>
       )}
     </li>
   );

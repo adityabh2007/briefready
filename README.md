@@ -80,7 +80,7 @@ generated against a fixed scoping checklist, not against model interpretation of
 - Vagueness vocabulary is English-first.
 - Free-tier API quota is low (see above).
 
-## Round 2 verification and evaluation
+## Round 2 verification and sanity baseline
 
 Requirements: Node.js 22.12+ and npm. CI runs lint, tests and production build.
 
@@ -94,7 +94,7 @@ BRIEFREADY_LIVE=1 npm run test:live  # opt-in; uses local .env, sends only synth
 
 | Measurement | Result | Scope |
 |---|---:|---|
-| Quote grounding | 13/13 (100%) | Three usable sample fixtures |
+| Fixture quote-grounding sanity check | 13/13 (100%) | Three usable sample fixtures |
 | Unsupported prefilled facts | 0/6 (0%) | Same fixtures; quote support, not semantic correctness |
 | Vagueness precision | 10/10 (100%) | Five separately labeled synthetic messages |
 | Vagueness recall | 10/12 (83.3%) | Misses “intuitive” and “user-friendly” |
@@ -124,10 +124,55 @@ and sampling parameters were not exposed. Product extraction uses temperature 0.
 JSON schema output and deterministic quote verification. No other construction
 AI tool is known from this session; the author should supplement earlier tool usage.
 
-## Round 2 scope status
+## Round 2 acceptance and export
 
-Non-UI implementation covers scaffold/CI/lint, deterministic core, real provider,
-hardening, evaluation, privacy documentation and MIT licensing. UI acceptance,
-screenshots and browser accessibility/clipboard testing are explicitly deferred
-at the author's request. Public publication and CI status are recorded in the
-completion message after verification.
+Unclear findings with a verifiable quote are displayed, but their brief values stay
+blank / **To be confirmed**. Unverifiable quotes are dropped. This refines the
+ambiguous Round 1 wording: a quote can be valid evidence of an unresolved decision
+without supporting a confirmed brief value.
+
+The 13/13 grounding count above is a **sanity baseline on three bundled fixtures**,
+not a performance result or evidence of general model accuracy. For independent
+labeling, fill 5–10 examples in [the blank CSV template](docs/eval-labels-template.csv).
+No author labels have been collected yet.
+
+The Brief view includes **Download brief (.md)**. The browser creates a Blob containing
+unchanged Confirmed values, To be confirmed defaults, labeled unconfirmed edits,
+ranked questions and the ready-to-send message. Export makes no server call.
+
+See [the browser acceptance report](docs/acceptance-report.md) for commands, fixes,
+coverage and unverified areas. Run it locally with:
+
+```bash
+npx playwright install chromium
+npm run test:e2e
+```
+
+### Synthetic sample screenshots
+
+![Triage with pinned source quote](docs/screenshots/triage-pinned.png)
+![Editable brief and To be confirmed fields](docs/screenshots/brief.png)
+![Ranked questions and client message](docs/screenshots/questions.png)
+
+## Static deployment (Netlify)
+
+Bundled samples work without a key. **Custom input requires the user's own Gemini
+key entered in the session field; BriefReady never stores that key.** Do not add a
+shared API key to deployment environment variables.
+
+`netlify.toml` builds with Node 22 using `npm run build` and publishes `dist`.
+Vite's default base `/` suits a Netlify site at its domain root. GitHub Pages
+subdirectory deployment is not configured.
+
+Deployment has not been performed or verified. Exact steps:
+
+1. Push this reviewed revision to your GitHub repository.
+2. In Netlify, select **Add new project → Import an existing project → GitHub**.
+3. Select BriefReady and the desired branch. Leave the base directory blank.
+4. Confirm build command `npm run build` and publish directory `dist` (from the config).
+5. Do not configure a Gemini API key. Select **Deploy**.
+6. Open the generated URL, run all four samples and check a Markdown download.
+7. If testing custom input, enter your own key in the browser session and review Google's data terms.
+
+The local production build is verified; provider credentials and remote Netlify
+build/runtime behavior remain unverified.

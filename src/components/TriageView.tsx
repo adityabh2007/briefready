@@ -33,7 +33,7 @@ export function TriageView({ findings, vagueHits, activeFinding, onPin }: Props)
     <div className="space-y-4">
       {CATEGORY_ORDER.filter((c) => findings.some((f) => f.category === c)).map((c) => (
         <div key={c}>
-          <h3 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">{c === 'DatesAndTimeline' ? 'Dates & timeline' : c}</h3>
+          <h3 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-600">{c === 'DatesAndTimeline' ? 'Dates & timeline' : c}</h3>
           <ul className="space-y-1.5">
             {findings.filter((f) => f.category === c).map((f) => {
               const pinnable = f.status !== 'Missing' && f.span !== null;
@@ -62,7 +62,7 @@ export function TriageView({ findings, vagueHits, activeFinding, onPin }: Props)
                         {f.exact_quote ? (
                           <span className="block font-mono text-xs text-slate-700">“{f.exact_quote}”</span>
                         ) : (
-                          <span className="block text-xs italic text-slate-500">Not stated in the message</span>
+                          <span className="block text-xs italic text-slate-600">Not stated in the message</span>
                         )}
                         <span className="mt-0.5 block text-xs text-slate-600">{f.risk_note}</span>
                       </span>
@@ -77,7 +77,7 @@ export function TriageView({ findings, vagueHits, activeFinding, onPin }: Props)
 
       {vagueHits.length > 0 && (
         <div>
-          <h3 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-amber-600">
+          <h3 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-amber-800">
             Vague / open terms ({vagueHits.length})
           </h3>
           <ul className="space-y-1">

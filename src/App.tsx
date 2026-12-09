@@ -56,11 +56,11 @@ export default function App() {
   }
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-6">
+    <main className="mx-auto max-w-6xl px-4 py-6">
       <header className="mb-8 border-b border-slate-200 pb-6">
         <p className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-emerald-700">A clearer start to every project</p>
         <h1 className="text-4xl font-bold tracking-tight text-slate-900">BriefReady</h1>
-        <p className="mt-1 text-sm text-slate-500">
+        <p className="mt-1 text-sm text-slate-600">
           Paste a client's first message. Get a grounded, editable brief and a prioritised list of
           clarification questions — nothing is assumed, every fact traces back to a quote.
         </p>
@@ -68,7 +68,7 @@ export default function App() {
 
       {/* Intake (stage 1) */}
       <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-        <label htmlFor="intake" className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">
+        <label htmlFor="intake" className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600">
           Client message / email / chat
         </label>
         <textarea
@@ -81,7 +81,7 @@ export default function App() {
         />
 
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <span className="text-xs text-slate-500">Try a sample:</span>
+          <span className="text-xs text-slate-600">Try a sample:</span>
           {FIXTURES.map((f) => (
             <button
               key={f.id}
@@ -99,7 +99,7 @@ export default function App() {
         </div>
 
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
             <span>Provider:</span>
             <div className="flex overflow-hidden rounded-lg border border-slate-200">
               <button
@@ -142,18 +142,18 @@ export default function App() {
             type="button"
             disabled={busy || input.trim().length === 0}
             onClick={() => run(input)}
-            className="rounded-xl bg-emerald-600 px-5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-40"
+            className="rounded-xl bg-emerald-700 px-5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-40"
           >
             {busy ? 'Scoping…' : 'Build brief'}
           </button>
         </div>
-        <p className="mt-2 text-[11px] text-slate-400">
+        <p className="mt-2 text-[11px] text-slate-600">
           BriefReady keeps no database. Gemini mode sends your message to Google, subject to its data policies.
           English-first analysis; review all findings before sharing.
         </p>
       </div>
 
-      <p className="mt-3 text-xs text-slate-500">{input.trim() ? input.trim().split(/\s+/).length : 0} words · Up to 1,500 words · {provider === 'mock' ? 'Choose a sample to explore. Use Gemini for your own messages.' : 'Your key stays in this tab.'}</p>
+      <p className="mt-3 text-xs text-slate-600">{input.trim() ? input.trim().split(/\s+/).length : 0} words · Up to 1,500 words · {provider === 'mock' ? 'Choose a sample to explore. Use Gemini for your own messages.' : 'Your key stays in this tab.'}</p>
       {!result && !busy && <div className="my-8 grid gap-4 sm:grid-cols-3">{['01 · Inspect the evidence', '02 · Resolve the unknowns', '03 · Send better questions'].map((label) => <div key={label} className="rounded-xl border border-slate-200 bg-white/70 p-5 text-sm font-medium text-slate-600">{label}</div>)}</div>}
       {error && (
         <div role="status" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-800">
@@ -166,7 +166,7 @@ export default function App() {
           {/* Source pane (left) */}
           <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
             <div className="mb-2 flex items-center justify-between">
-              <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+              <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-600">
                 Original message
               </h2>
               {result.report.droppedCount > 0 && (
@@ -176,7 +176,7 @@ export default function App() {
               )}
             </div>
             <SegmentedSource text={result.source} vagueHits={result.vagueHits} activeSpan={activeSpan} />
-            <div className="mt-3 flex gap-4 border-t border-slate-100 pt-2 text-[11px] text-slate-500">
+            <div className="mt-3 flex gap-4 border-t border-slate-100 pt-2 text-[11px] text-slate-600">
               <span>
                 <span className="mr-1 inline-block h-3 w-3 rounded bg-amber-200 align-middle" />
                 vague term
@@ -195,9 +195,10 @@ export default function App() {
                 <button
                   key={t}
                   type="button"
+                  aria-pressed={tab === t}
                   onClick={() => setTab(t)}
                   className={`flex-1 rounded-lg px-3 py-1.5 text-xs font-semibold capitalize ${
-                    tab === t ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'
+                    tab === t ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-700'
                   }`}
                 >
                   {t}
@@ -213,7 +214,7 @@ export default function App() {
                 onPin={(f) => setPinned(f ? f.id : null)}
               />
             )}
-            <div hidden={tab !== 'brief'}><BriefView brief={result.brief} onPinQuote={(id) => setPinned(id)} /></div>
+            <div hidden={tab !== 'brief'}><BriefView clientMessage={result.clientMessage} brief={result.brief} onPinQuote={(id) => setPinned(id)} /></div>
             {tab === 'questions' && (
               <QuestionsView
                 brief={result.brief}
@@ -224,6 +225,6 @@ export default function App() {
           </div>
         </div>
       )}
-    </div>
+    </main>
   );
 }
