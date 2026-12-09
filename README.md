@@ -19,24 +19,31 @@ npm run dev          # http://localhost:5173
 
 The app works **fully offline** out of the box (default `MockProvider` + bundled sample inputs).
 
-## Using the free Gemini API
+## Using Gemini
 
-To use a real model, get a key from [Google AI Studio](https://aistudio.google.com/app/apikey)
-and paste it into the Gemini field. Keys are session-only and are **never read into the
-browser bundle from environment variables**. For local integration tests only, set
-`VITE_GEMINI_API_KEY` in ignored `.env`; optionally set `VITE_GEMINI_MODEL`.
-The model can also be overridden in the UI.
+Select **Gemini API**, paste your message and choose **Build brief**. No visitor key
+is needed. The browser sends the text to the same-site Netlify Function, which
+reads the site's Gemini key and model at runtime. Neither is supplied by the browser.
+
+For new setups, use `GEMINI_API_KEY` and optionally `GEMINI_MODEL` in the Netlify
+Functions scope. Existing `VITE_GEMINI_API_KEY` and `VITE_GEMINI_MODEL` settings
+still work as server-side fallbacks. Vite does not expose either to the browser.
+The function calls Google directly with a project-configured key; it does not
+use Netlify AI Gateway credentials as a fallback.
+Run `netlify dev --port 8889` to use the function locally; plain `npm run dev`
+supports the offline samples only.
 
 Google's [rate limits](https://ai.google.dev/gemini-api/docs/rate-limits) vary by
 project, model and usage tier; inspect your account's active limits in AI Studio.
-A 429 response requires waiting, changing models/providers, or an appropriate
-billing/quota change. There is no universal guaranteed free-tier RPM/RPD.
+A 429 response can mean the site's limit of five requests per minute per IP
+and domain or Google's shared quota has been reached. Try again later or use
+a bundled sample.
 The default remains `gemini-2.5-flash`; verify access before demos and consult
 [model deprecations](https://ai.google.dev/gemini-api/docs/deprecations).
 
 BriefReady uses no database, cookies, local storage or analytics for client messages.
-Refresh discards messages, edits and the entered key. Gemini mode sends the message
-and key over HTTPS to Google. Provider retention and data use are governed by
+Refresh discards messages and edits. Gemini mode sends the message through Netlify
+to Google over HTTPS. Provider retention and data use are governed by
 [Google's API terms](https://ai.google.dev/gemini-api/terms); free-tier data may be
 used to improve products. Offline samples make no model request.
 
@@ -69,7 +76,7 @@ npm run build
 ## AI disclosure (Round 2 submission requirement)
 
 AI-assisted coding was used throughout construction. Model parameters used by the product:
-Gemini `gemini-2.5-flash` (default, `VITE_GEMINI_MODEL`), temperature `0.1`, JSON structured output
+Gemini `gemini-2.5-flash` (default, overridden by `GEMINI_MODEL`), temperature `0.1`, JSON structured output
 via `responseSchema`. Exact quotes are verified by the deterministic guardrail; `Missing` findings are
 generated against a fixed scoping checklist, not against model interpretation of client intent.
 
@@ -89,7 +96,7 @@ npm run lint
 npm test
 npm run build
 npm run evaluate
-BRIEFREADY_LIVE=1 npm run test:live  # opt-in; uses local .env, sends only synthetic text
+BRIEFREADY_LIVE=1 npm run test:live  # opt-in; requires Netlify Dev on port 8889; sends only synthetic text
 ```
 
 | Measurement | Result | Scope |
@@ -154,25 +161,9 @@ npm run test:e2e
 ![Editable brief and To be confirmed fields](docs/screenshots/brief.png)
 ![Ranked questions and client message](docs/screenshots/questions.png)
 
-## Static deployment (Netlify)
-
-Bundled samples work without a key. **Custom input requires the user's own Gemini
-key entered in the session field; BriefReady never stores that key.** Do not add a
-shared API key to deployment environment variables.
+## Netlify deployment
 
 `netlify.toml` builds with Node 22 using `npm run build` and publishes `dist`.
-Vite's default base `/` suits a Netlify site at its domain root. GitHub Pages
-subdirectory deployment is not configured.
-
-Deployment has not been performed or verified. Exact steps:
-
-1. Push this reviewed revision to your GitHub repository.
-2. In Netlify, select **Add new project → Import an existing project → GitHub**.
-3. Select BriefReady and the desired branch. Leave the base directory blank.
-4. Confirm build command `npm run build` and publish directory `dist` (from the config).
-5. Do not configure a Gemini API key. Select **Deploy**.
-6. Open the generated URL, run all four samples and check a Markdown download.
-7. If testing custom input, enter your own key in the browser session and review Google's data terms.
-
-The local production build is verified; provider credentials and remote Netlify
-build/runtime behavior remain unverified.
+Netlify serves Gemini requests through the function at `/api/gemini`; the hosted
+samples also work without that endpoint. After deploying, verify one bundled sample
+and one synthetic custom message in Gemini mode.

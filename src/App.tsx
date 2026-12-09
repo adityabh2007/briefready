@@ -18,8 +18,6 @@ type Tab = 'triage' | 'brief' | 'questions';
 export default function App() {
   const [input, setInput] = useState('');
   const [provider, setProvider] = useState<'mock' | 'gemini'>('mock');
-  const [geminiKey, setGeminiKey] = useState('');
-  const [geminiModel, setGeminiModel] = useState('');
 
   const [result, setResult] = useState<PipelineResult | null>(null);
   const [busy, setBusy] = useState(false);
@@ -32,15 +30,15 @@ export default function App() {
     return result.report.findings.find((f) => f.id === pinned)?.span ?? null;
   }, [pinned, result]);
 
-  async function run(text: string) {
+  async function run(text: string, mode = provider) {
     setBusy(true);
     setError(null);
     setPinned(null);
     setResult(null);
     try {
       const p: FindingProvider =
-        provider === 'gemini'
-          ? new GeminiProvider({ apiKey: geminiKey, model: geminiModel || undefined })
+        mode === 'gemini'
+          ? new GeminiProvider()
           : new MockProvider();
       const res = await runPipeline(p, text, {
         onWarning: (m) => setError(m),
@@ -89,7 +87,8 @@ export default function App() {
               type="button"
               onClick={() => {
                 setInput(f.input);
-                run(f.input);
+                setProvider('mock');
+                run(f.input, 'mock');
               }}
               className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-medium text-slate-600 hover:border-emerald-300 hover:bg-emerald-50"
             >
@@ -104,6 +103,7 @@ export default function App() {
             <div className="flex overflow-hidden rounded-lg border border-slate-200">
               <button
                 type="button"
+                aria-pressed={provider === 'mock'}
                 onClick={() => setProvider('mock')}
                 className={`px-3 py-1.5 font-medium ${provider === 'mock' ? 'bg-slate-800 text-white' : 'bg-white text-slate-600'}`}
               >
@@ -111,32 +111,13 @@ export default function App() {
               </button>
               <button
                 type="button"
+                aria-pressed={provider === 'gemini'}
                 onClick={() => setProvider('gemini')}
                 className={`px-3 py-1.5 font-medium ${provider === 'gemini' ? 'bg-slate-800 text-white' : 'bg-white text-slate-600'}`}
               >
                 Gemini API
               </button>
             </div>
-            {provider === 'gemini' && (
-              <input
-                type="password"
-                aria-label="Gemini API key"
-                autoComplete="off"
-                value={geminiKey}
-                onChange={(e) => setGeminiKey(e.target.value)}
-                placeholder="Gemini API key (free from aistudio.google.com)"
-                className="w-72 rounded-lg border border-slate-200 px-2.5 py-1.5 outline-none focus:ring-2 focus:ring-emerald-300"
-              />
-            )}
-            {provider === 'gemini' && (
-              <input
-                aria-label="Gemini model"
-                value={geminiModel}
-                onChange={(e) => setGeminiModel(e.target.value)}
-                placeholder="model (default from environment or gemini-2.5-flash)"
-                className="w-52 rounded-lg border border-slate-200 px-2.5 py-1.5 outline-none focus:ring-2 focus:ring-emerald-300"
-              />
-            )}
           </div>
           <button
             type="button"
@@ -153,7 +134,7 @@ export default function App() {
         </p>
       </div>
 
-      <p className="mt-3 text-xs text-slate-600">{input.trim() ? input.trim().split(/\s+/).length : 0} words · Up to 1,500 words · {provider === 'mock' ? 'Choose a sample to explore. Use Gemini for your own messages.' : 'Your key stays in this tab.'}</p>
+      <p className="mt-3 text-xs text-slate-600">{input.trim() ? input.trim().split(/\s+/).length : 0} words · Up to 1,500 words · {provider === 'mock' ? 'Choose a sample to explore. Use Gemini for your own messages.' : 'No API key needed.'}</p>
       {!result && !busy && <div className="my-8 grid gap-4 sm:grid-cols-3">{['01 · Inspect the evidence', '02 · Resolve the unknowns', '03 · Send better questions'].map((label) => <div key={label} className="rounded-xl border border-slate-200 bg-white/70 p-5 text-sm font-medium text-slate-600">{label}</div>)}</div>}
       {error && (
         <div role="status" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-800">
