@@ -24,7 +24,6 @@ export { runGuardrail } from './guardrail';
 export { MockProvider, FIXTURES } from './providers/fixture';
 export type { Fixture } from './providers/fixture';
 export { GeminiProvider } from './providers/gemini';
-export type { GeminiOptions } from './providers/gemini';
 export { SourceBuffer } from './sourceBuffer';
 export { VAGUE_LEXICON, SCOPING_CHECKLIST, detectVagueTerms } from './vagueness';
 export type { VaguenessHit } from './vagueness';

@@ -3,6 +3,29 @@ import AxeBuilder from '@axe-core/playwright';
 
 test.beforeEach(async ({ page }) => { await page.goto('/'); });
 
+test('Gemini builds a brief without a visitor key and samples stay offline', async ({ page }) => {
+  const input = 'We need a website for our new business launch.';
+  let requests = 0;
+  await page.route('**/api/gemini', async route => {
+    requests += 1;
+    expect(route.request().postDataJSON()).toEqual({ input });
+    await route.fulfill({ json: { findings: [{
+      category: 'Deliverables', status: 'Confirmed', exact_quote: 'a website',
+      risk_note: '', clarification_question: '', item_key: null,
+    }] } });
+  });
+
+  await page.getByRole('button', { name: 'Gemini API' }).click();
+  await expect(page.getByLabel('Gemini API key')).toHaveCount(0);
+  await page.locator('textarea').fill(input);
+  await page.getByRole('button', { name: 'Build brief' }).click();
+  await expect(page.locator('li button').filter({ hasText: 'Confirmed' }).first()).toContainText('a website');
+
+  await page.getByRole('button', { name: 'Email brief snippet', exact: true }).click();
+  await expect(page.locator('li button').filter({ hasText: 'Confirmed' }).first()).toContainText('need a landing page');
+  expect(requests).toBe(1);
+});
+
 test('samples, pins, tooltips, edits and reset', async ({ page }) => {
   for (const name of ['Vague one-line DM', 'Email brief snippet', 'Self-contradicting email']) {
     await page.getByRole('button', { name, exact: true }).click();

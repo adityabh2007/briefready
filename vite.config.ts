@@ -8,6 +8,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 
 // Vitest reads this config; `test` is merged so no separate vitest config file is needed.
 export default defineConfig({
+  envPrefix: [],
   plugins: [react()],
   resolve: {
     alias: {

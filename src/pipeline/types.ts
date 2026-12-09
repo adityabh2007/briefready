@@ -85,7 +85,7 @@ export interface ProviderOptions {
 
 /**
  * The single seam between UI and model. Implementations: MockProvider
- * (default, offline) and GeminiProvider (free Google API key, client-side).
+ * (default, offline) and GeminiProvider (via the hosted API).
  * Round 3 can add providers without touching the rest of the pipeline.
  */
 export interface FindingProvider {
