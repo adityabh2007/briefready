@@ -7,7 +7,7 @@ function literal(value: string): string {
 }
 
 export function exportBrief(brief: AssembledBrief, edits: Record<string, string>, clientMessage: string): string {
-  const lines = ['# BriefReady brief', '', 'Only unchanged Confirmed fields are presented as facts.', ''];
+  const lines = ['# BriefReady brief', '', 'Created with BriefReady by AdiNcorp.', '', 'Only unchanged Confirmed fields are presented as facts.', ''];
   for (const section of brief.sections) {
     lines.push('## ' + section.title, '');
     for (const field of section.fields) {

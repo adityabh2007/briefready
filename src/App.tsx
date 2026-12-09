@@ -56,6 +56,11 @@ export default function App() {
   return (
     <main className="mx-auto max-w-6xl px-4 py-6">
       <header className="mb-8 border-b border-slate-200 pb-6">
+        <div className="mb-6 flex items-center gap-3">
+          <img src="/adincorp.svg" alt="" width="40" height="40" />
+          <span className="text-lg font-bold tracking-tight text-slate-900">AdiNcorp</span>
+          <span className="border-l border-slate-300 pl-3 text-xs text-slate-600">The team behind BriefReady</span>
+        </div>
         <p className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-emerald-700">A clearer start to every project</p>
         <h1 className="text-4xl font-bold tracking-tight text-slate-900">BriefReady</h1>
         <p className="mt-1 text-sm text-slate-600">
@@ -206,6 +211,9 @@ export default function App() {
           </div>
         </div>
       )}
+      <footer className="mt-10 border-t border-slate-200 pt-4 text-xs text-slate-600">
+        BriefReady · Built by <span className="font-semibold text-emerald-800">AdiNcorp</span>
+      </footer>
     </main>
   );
 }

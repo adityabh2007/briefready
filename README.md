@@ -1,5 +1,7 @@
 # BriefReady — Round 2 MVP
 
+Built by **AdiNcorp**. A clearer start to every project.
+
 Grounded scoping of informal client requests without false assumptions (team **AdiNcorp**).
 
 Paste a client's first message (DM, email, or brief snippet) and get:
