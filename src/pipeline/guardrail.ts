@@ -1,0 +1,69 @@
+import type { LlmFinding, VerifiedFinding, GuardrailReport } from './types';
+import { SourceBuffer } from './sourceBuffer';
+
+/**
+ * Deterministic guardrail (plan.md §3.1 stage 4, invariant 2).
+ *
+ * The UI renders only what this function returns; raw LLM output is never
+ * shown. Rules:
+ *  - Confirmed/Unclear findings must carry a verbatim quote that re-locates in
+ *    the source buffer (case/whitespace-insensitive). Unverifiable quotes are
+ *    DROPPED, never repaired — a repaired quote could still be a wrong
+ *    classification, and the zero-assumption rule forbids presenting it.
+ *  - Missing findings are checklist items: their quote is forced to null by
+ *    design, so they always survive (the checklist, not the model, defines them).
+ *  - Duplicate (category, quote) pairs keep only the first occurrence.
+ */
+export function runGuardrail(buffer: SourceBuffer, raw: LlmFinding[]): GuardrailReport {
+  if (!buffer.hasContext()) {
+    return { findings: [], droppedCount: 0, noContext: true };
+  }
+
+  const seen = new Set<string>();
+  const kept: VerifiedFinding[] = [];
+  let dropped = 0;
+
+  const push = (f: LlmFinding, exact_quote: string | null, span: [number, number] | null) => {
+    kept.push({ ...f, exact_quote, span, id: kept.length });
+  };
+
+  for (const f of raw) {
+    if (f.status === 'Missing') {
+      const key = `missing:${f.item_key ?? 'unkeyed'}`;
+      if (seen.has(key)) {
+        dropped += 1;
+        continue;
+      }
+      seen.add(key);
+      push(f, null, null);
+      continue;
+    }
+
+    // Confirmed / Unclear: the quote is the only thing that legitimises the item.
+    const quote = (f.exact_quote ?? '').trim();
+    if (quote.length === 0) {
+      dropped += 1;
+      continue;
+    }
+    const key = `quote:${f.category}:${normalizeForKey(quote)}`;
+    if (seen.has(key)) {
+      dropped += 1;
+      continue;
+    }
+    const span = buffer.locate(quote);
+    if (span === null) {
+      // Quote does not appear in the client message → the model invented it.
+      dropped += 1;
+      continue;
+    }
+    seen.add(key);
+    push(f, quote, span);
+  }
+
+  return { findings: kept, droppedCount: dropped, noContext: false };
+}
+
+/** Normalise quotes for dedupe keys: lowercase, collapse whitespace. */
+function normalizeForKey(quote: string): string {
+  return quote.toLowerCase().replace(/\s+/g, ' ').trim();
+}

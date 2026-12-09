@@ -1,0 +1,22 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+}
+
+body {
+  @apply bg-slate-50 text-slate-900 antialiased;
+}
+
+/* Highlight styles for the source pane */
+.hl-vague {
+  @apply rounded bg-amber-200/70 px-0.5 text-amber-900;
+}
+.hl-quote {
+  @apply rounded bg-emerald-200/80 px-0.5;
+}
+.hl-quote-active {
+  @apply rounded bg-emerald-400/80 px-0.5 text-emerald-950 ring-2 ring-emerald-500;
+}
