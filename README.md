@@ -43,6 +43,32 @@ a bundled sample.
 The default remains `gemini-2.5-flash`; verify access before demos and consult
 [model deprecations](https://ai.google.dev/gemini-api/docs/deprecations).
 
+## Hosting
+
+BriefReady is a plain static bundle plus one API bridge, so it runs on any
+host that can serve `dist/` and execute a Node service.
+
+**Netlify** (currently used): the static bundle plus the same `/api/gemini`
+handler, configured in `netlify/` and `netlify.toml`.
+
+**Render**: one Node service serves the bundle *and* bridges `/api/gemini` to
+the exact same handler (`render/app.mts` reuses `netlify/functions/gemini.mts`
+— no logic is duplicated). To deploy:
+
+```bash
+# local check
+npm run build
+npm start                    # tsx render/server.mts → http://localhost:3000
+```
+
+For Render's host UI, import the `render.yaml` Blueprint
+(render.com/new → Blueprint) and set `GEMINI_API_KEY` (and optionally
+`GEMINI_MODEL`) as service env vars — the same variable names the Netlify
+function reads. The offline samples work with no key.
+
+Because the browser always calls the same-origin `/api/gemini` path, the app
+code needs no changes between hosts — only the service and its env vars move.
+
 BriefReady uses no database, cookies, local storage or analytics for client messages.
 Refresh discards messages and edits. Gemini mode sends the message through Netlify
 to Google over HTTPS. Provider retention and data use are governed by
