@@ -49,6 +49,14 @@ export default async function handler(request: Request) {
   const model = (process.env.GEMINI_MODEL?.trim() || process.env.VITE_GEMINI_MODEL?.trim() || 'gemini-2.5-flash').replace(/^models\//, '');
   if (!apiKey) return json({ error: 'Gemini is not configured for this site. You can still try a bundled sample.' }, 503);
 
+  // OpenAI-compatible relay mode: when GEMINI_RELAY_BASE_URL is set (e.g.
+  // https://api.chatanywhere.org/v1), the configured key is sent to the relay
+  // instead of Google. The credential-isolation guard above still decides
+  // which key string is selected, so a Netlify AI Gateway key is never what
+  // reaches the relay.
+  const relayBaseUrl = process.env.GEMINI_RELAY_BASE_URL?.trim() || undefined;
+  const provider = relayBaseUrl ? 'the Gemini relay' : 'Google';
+
   // Free-tier structured-output responses can exceed the old 25s budget (the
   // live 504s fired at exactly this ceiling). 55s gives headroom; if this
   // account's Function execution limit is lower, the platform will cut the run
@@ -59,6 +67,7 @@ export default async function handler(request: Request) {
     const findings = await extractGeminiFindings(input, {
       apiKey,
       model,
+      relayBaseUrl,
       signal: AbortSignal.any([request.signal, timeout]),
     });
     return json({ findings });
@@ -71,9 +80,9 @@ export default async function handler(request: Request) {
       console.warn('Gemini rejected the request', { kind: error.kind, status: error.status });
       switch (error.kind) {
         case 'credentials':
-          return json({ error: 'Google rejected the site’s Gemini credentials. The site owner needs to check the key.' }, 503);
+          return json({ error: `${provider} rejected the site’s Gemini credentials. The site owner needs to check the key.` }, 503);
         case 'access':
-          return json({ error: 'Google denied this site access to Gemini. The site owner needs to check API and model access.' }, 503);
+          return json({ error: `${provider} denied this site access to Gemini. The site owner needs to check API and model access.` }, 503);
         case 'model':
           return json({ error: 'The configured Gemini model is unavailable. The site owner needs to check the model setting.' }, 503);
         case 'quota':

@@ -66,6 +66,16 @@ For Render's host UI, import the `render.yaml` Blueprint
 `GEMINI_MODEL`) as service env vars — the same variable names the Netlify
 function reads. The offline samples work with no key.
 
+**Relay mode (used on Render):** the Blueprint pre-fills
+`GEMINI_RELAY_BASE_URL=https://api.chatanywhere.org/v1`, so the live Gemini
+path is served through the OpenAI-compatible chatanywhere relay instead of
+Google's API. When this var is set, `GEMINI_API_KEY` must be the relay's API
+key, and the extraction is POSTed to the relay's `/chat/completions` with the
+same rules and findings contract. To instead call Google directly from Render,
+leave `GEMINI_RELAY_BASE_URL` unset and put a Google project key in
+`GEMINI_API_KEY`. The credential-isolation guard still applies: a Netlify AI
+Gateway key is never sent to either endpoint.
+
 Because the browser always calls the same-origin `/api/gemini` path, the app
 code needs no changes between hosts — only the service and its env vars move.
 

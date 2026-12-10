@@ -21,6 +21,12 @@ import handler from '../netlify/functions/gemini.mts';
  *   GOOGLE_GEMINI_BASE_URL, NETLIFY_AI_GATEWAY_KEY — same names as the Netlify
  *   function reads, so moving between hosts is just moving env vars.
  *
+ *   GEMINI_RELAY_BASE_URL — optional OpenAI-compatible relay base (e.g.
+ *   https://api.chatanywhere.org/v1). When set, the same extraction runs
+ *   through the relay's /chat/completions with Bearer auth instead of
+ *   Google's API, so GEMINI_API_KEY can hold the relay's key. The
+ *   credential-isolation guard still applies.
+ *
  * `BRIEFREADY_DIST` points at the built static bundle (default: ../dist).
  */
 

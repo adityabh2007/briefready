@@ -21,11 +21,18 @@ function modelOutput(text: string) {
   return Response.json({ candidates: [{ content: { parts: [{ text }] } }] });
 }
 
+// OpenAI-compatible relay reply shape (chatanywhere et al.): the findings JSON
+// is carried inside the chat completion's message content.
+function relayOutput(jsonText: string) {
+  return Response.json({ choices: [{ message: { content: jsonText } }] });
+}
+
 beforeEach(() => {
   vi.stubEnv('GEMINI_API_KEY', undefined);
   vi.stubEnv('GEMINI_MODEL', undefined);
   vi.stubEnv('GOOGLE_GEMINI_BASE_URL', undefined);
   vi.stubEnv('NETLIFY_AI_GATEWAY_KEY', undefined);
+  vi.stubEnv('GEMINI_RELAY_BASE_URL', undefined);
   vi.stubEnv('VITE_GEMINI_API_KEY', 'legacy-test-key');
   vi.stubEnv('VITE_GEMINI_MODEL', 'legacy-test-model');
   vi.spyOn(console, 'warn').mockImplementation(() => undefined);
@@ -53,6 +60,32 @@ it('posts only message text from the browser and uses the configured key and mod
 
   expect(await new GeminiProvider().extractFindings(input)).toEqual([{ ...finding, item_key: null }]);
   expect(requests).toHaveLength(2);
+});
+
+it('routes the same extraction through an OpenAI-compatible relay when GEMINI_RELAY_BASE_URL is set', async () => {
+  vi.stubEnv('GEMINI_API_KEY', 'relay-test-key');
+  vi.stubEnv('GEMINI_RELAY_BASE_URL', 'https://api.chatanywhere.org/v1/');
+  const upstream = vi.fn<typeof fetch>().mockResolvedValue(
+    relayOutput(JSON.stringify({ findings: [finding] })),
+  );
+  vi.stubGlobal('fetch', upstream);
+
+  const response = await handler(request({ input }));
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual({ findings: [{ ...finding, item_key: null }] });
+
+  const [url, init] = upstream.mock.calls[0];
+  expect(url).toBe('https://api.chatanywhere.org/v1/chat/completions');
+  // The relay key is a Bearer credential on the relay endpoint — nothing is
+  // sent to Google when relay mode is on.
+  expect(new Headers(init?.headers).get('authorization')).toBe('Bearer relay-test-key');
+  expect(new Headers(init?.headers).get('x-goog-api-key')).toBeNull();
+  const sent = JSON.parse(String(init?.body));
+  expect(sent.model).toBe('legacy-test-model');
+  expect(sent.messages).toEqual([
+    { role: 'system', content: expect.stringContaining('grounded scoping filter') },
+    { role: 'user', content: input },
+  ]);
 });
 
 it('prefers server-only configuration and retries malformed model output once', async () => {

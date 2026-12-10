@@ -55,8 +55,11 @@ async function classifyFailure(response: Response): Promise<GeminiFailure> {
 
 export async function extractGeminiFindings(
   rawInput: string,
-  { apiKey, model, signal }: { apiKey: string; model: string; signal: AbortSignal },
+  { apiKey, model, signal, relayBaseUrl }: { apiKey: string; model: string; signal: AbortSignal; relayBaseUrl?: string },
 ): Promise<LlmFinding[]> {
+  if (relayBaseUrl) {
+    return extractViaRelay(rawInput, { apiKey, model, signal, relayBaseUrl });
+  }
   const body = JSON.stringify({
     systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
     contents: [{ role: 'user', parts: [{ text: rawInput }] }],
@@ -94,6 +97,55 @@ export async function extractGeminiFindings(
   throw new Error('Gemini returned no valid findings.');
 }
 
+/**
+ * OpenAI-compatible relay mode (e.g. https://api.chatanywhere.org/v1). The
+ * same extraction runs, but over the chat/completions protocol instead of
+ * Google's REST shape, so a relay key — not a Google project key — can power
+ * the live path. `relayBaseUrl` is the OpenAI-style base (ending in /v1); the
+ * endpoint is `${relayBaseUrl}/chat/completions`. The key goes on
+ * `Authorization: Bearer`, and the same findings contract is parsed from the
+ * reply. The credential-isolation guard in the handler still decides which key
+ * string is selected, so a Netlify AI Gateway credential is never what reaches
+ * the relay.
+ */
+async function extractViaRelay(
+  rawInput: string,
+  { apiKey, model, signal, relayBaseUrl }: { apiKey: string; model: string; signal: AbortSignal; relayBaseUrl: string },
+): Promise<LlmFinding[]> {
+  const endpoint = `${relayBaseUrl.replace(/\/+$/, '')}/chat/completions`;
+  const body = JSON.stringify({
+    model,
+    temperature: 0.1,
+    // Keep the relay fast and the reply small enough to hold the capped
+    // findings (≤12 quoted + ≤6 missing) without cutting off mid-JSON.
+    max_tokens: 4096,
+    messages: [
+      { role: 'system', content: RELAY_SYSTEM_PROMPT },
+      { role: 'user', content: rawInput },
+    ],
+  });
+
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+      redirect: 'error',
+      signal,
+      body,
+    });
+    if (!response.ok) throw new GeminiHttpError(response.status, await classifyFailure(response));
+
+    try {
+      const json = (await response.json()) as { choices?: { message?: { content?: string | null } }[] };
+      const content = json.choices?.[0]?.message?.content;
+      return parseFindings(typeof content === 'string' ? content : '');
+    } catch (error) {
+      if (attempt === 1 || signal.aborted) throw error;
+    }
+  }
+  throw new Error('Gemini returned no valid findings.');
+}
+
 const SYSTEM_PROMPT = `You are the extraction stage of BriefReady, a grounded scoping filter. Rules:
 - Extract ONLY. Never infer, complete, or add information the client did not write.
 - For Confirmed/Unclear items, exact_quote MUST be a verbatim substring of the client message (word-for-word). If you cannot quote it exactly, do not emit the item.
@@ -103,6 +155,13 @@ const SYSTEM_PROMPT = `You are the extraction stage of BriefReady, a grounded sc
 - Keep risk_note to one line about timeline/deliverable impact.
 - Emission cap: at most 12 Confirmed/Unclear items and 6 Missing items.
 Return JSON of the form {"findings": [...]} matching the provided schema.`;
+
+// The OpenAI-compatible relay cannot use Google's responseSchema, so the same
+// extraction rules carry the output shape inline instead. parseFindings
+// validates the result identically for both paths.
+const RELAY_SYSTEM_PROMPT = `${SYSTEM_PROMPT}
+Emit a single JSON object, no prose, with this exact shape:
+{"findings":[{"category":"<one of Deliverables|Features|Constraints|DatesAndTimeline|Responsibilities>","status":"<Confirmed|Unclear|Missing>","exact_quote":"<verbatim span, empty when Missing>","risk_note":"<one line>","clarification_question":"<string, empty when Confirmed>","item_key":"<checklist key, empty string otherwise>"}]}`;
 
 function parseFindings(text: string): LlmFinding[] {
   let data: unknown;
