@@ -62,7 +62,9 @@ export async function extractGeminiFindings(
     contents: [{ role: 'user', parts: [{ text: rawInput }] }],
     generationConfig: {
       temperature: 0.1,
-      maxOutputTokens: 8192,
+      // Cap output: the schema allows ≤12 quoted + ≤6 missing findings, so a
+      // bounded token budget is enough and keeps free-tier latency down.
+      maxOutputTokens: 4096,
       responseMimeType: 'application/json',
       responseSchema: FINDINGS_SCHEMA,
     },

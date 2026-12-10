@@ -49,9 +49,18 @@ export default async function handler(request: Request) {
   const model = (process.env.GEMINI_MODEL?.trim() || process.env.VITE_GEMINI_MODEL?.trim() || 'gemini-2.5-flash').replace(/^models\//, '');
   if (!apiKey) return json({ error: 'Gemini is not configured for this site. You can still try a bundled sample.' }, 503);
 
-  const timeout = AbortSignal.timeout(25_000);
+  // Free-tier structured-output responses can exceed the old 25s budget (the
+  // live 504s fired at exactly this ceiling). 55s gives headroom; if this
+  // account's Function execution limit is lower, the platform will cut the run
+  // short first — check the Netlify logs after a deploy and lower the timeout
+  // to match.
+  const timeout = AbortSignal.timeout(55_000);
   try {
-    const findings = await extractGeminiFindings(input, { apiKey, model, signal: AbortSignal.any([request.signal, timeout]) });
+    const findings = await extractGeminiFindings(input, {
+      apiKey,
+      model,
+      signal: AbortSignal.any([request.signal, timeout]),
+    });
     return json({ findings });
   } catch (error) {
     if (timeout.aborted) {
