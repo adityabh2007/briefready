@@ -183,7 +183,7 @@ it('shows a useful error when the CDN throttles requests before the function run
 
 it.each([
   ['not JSON', 'Gemini returned invalid JSON. Please try again.'],
-  ['{"findings":[{}]}', 'Gemini returned an invalid finding. Please try again.'],
+  ['{"findings":[{}]}', 'findings[0]: category must be a string, not null or omitted.'],
 ])('diagnoses invalid relay output without logging its content: %s', async (content, reason) => {
   vi.stubEnv('GEMINI_RELAY_BASE_URL', 'https://api.chatanywhere.org/v1');
   const upstream = vi.fn().mockImplementation(async () => relayOutput(content));
@@ -201,4 +201,23 @@ it('does not log arbitrary transport error messages', async () => {
   expect(console.warn).toHaveBeenCalledWith('Gemini request failed or returned invalid findings', {
     kind: 'transport', reason: 'Request failed before valid findings were received.',
   });
+});
+
+
+it.each([
+  [{ item_key: 'website' }, 'item_key must be a checklist key or an empty string.'],
+  [{ status: 'Unclear', clarification_question: '' }, 'Unclear and Missing require a nonempty clarification_question.'],
+  [{ exact_quote: null }, 'exact_quote must be a string, not null or omitted.'],
+])('repairs invalid relay findings using safe validation feedback: %j', async (invalidFields, rule) => {
+  vi.stubEnv('GEMINI_RELAY_BASE_URL', 'https://api.chatanywhere.org/v1');
+  const upstream = vi.fn()
+    .mockResolvedValueOnce(relayOutput(JSON.stringify({ findings: [{ ...finding, ...invalidFields }] })))
+    .mockResolvedValueOnce(relayOutput(JSON.stringify({ findings: [finding] })));
+  vi.stubGlobal('fetch', upstream);
+  const response = await handler(request());
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual({ findings: [{ ...finding, item_key: null }] });
+  const retry = JSON.parse(upstream.mock.calls[1][1].body);
+  expect(retry.messages[2]).toEqual({ role: 'system', content: expect.stringContaining(`findings[0]: ${rule}`) });
+  expect(retry.messages[2].content).not.toContain('website');
 });
