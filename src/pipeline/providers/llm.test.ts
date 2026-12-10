@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import handler from '../../../netlify/functions/llm.mts';
+import handler from '../../../render/llm.mts';
 import { LlmProvider } from './llm';
 
 const site = 'https://briefready.example';
@@ -33,8 +33,6 @@ beforeEach(() => {
   vi.stubEnv('LLM_BASE_URL', undefined);
   vi.stubEnv('GEMINI_API_KEY', undefined);
   vi.stubEnv('GEMINI_MODEL', undefined);
-  vi.stubEnv('GOOGLE_GEMINI_BASE_URL', undefined);
-  vi.stubEnv('NETLIFY_AI_GATEWAY_KEY', undefined);
   vi.stubEnv('GEMINI_RELAY_BASE_URL', undefined);
   vi.stubEnv('VITE_GEMINI_API_KEY', 'legacy-test-key');
   vi.stubEnv('VITE_GEMINI_MODEL', 'legacy-test-model');
@@ -109,27 +107,6 @@ it('prefers server-only configuration and retries malformed model output once', 
     expect(url).toBe('https://generativelanguage.googleapis.com/v1beta/models/server-test-model:generateContent');
     expect(new Headers(init?.headers).get('x-goog-api-key')).toBe('server-test-key');
   }
-});
-
-it.each([
-  { baseUrl: 'https://gateway.example/llm', gatewayKey: undefined },
-  { baseUrl: undefined, gatewayKey: 'gateway-test-key' },
-])('does not send a Netlify AI Gateway credential to Google', async ({ baseUrl, gatewayKey }) => {
-  vi.stubEnv('GEMINI_API_KEY', 'gateway-test-key');
-  vi.stubEnv('GOOGLE_GEMINI_BASE_URL', baseUrl);
-  vi.stubEnv('NETLIFY_AI_GATEWAY_KEY', gatewayKey);
-  vi.stubEnv('VITE_GEMINI_MODEL', 'models/legacy-test-model');
-  const upstream = vi.fn<typeof fetch>().mockResolvedValue(modelOutput('{"findings":[]}'));
-  vi.stubGlobal('fetch', upstream);
-
-  expect((await handler(request())).status).toBe(200);
-  const [url, init] = upstream.mock.calls[0];
-  expect(url).toBe('https://generativelanguage.googleapis.com/v1beta/models/legacy-test-model:generateContent');
-  expect(new Headers(init?.headers).get('x-goog-api-key')).toBe('legacy-test-key');
-
-  vi.stubEnv('VITE_GEMINI_API_KEY', undefined);
-  expect((await handler(request())).status).toBe(503);
-  expect(upstream).toHaveBeenCalledTimes(1);
 });
 
 it.each([

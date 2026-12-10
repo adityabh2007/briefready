@@ -1,4 +1,4 @@
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createBriefReadyServer } from './app.mts';
@@ -12,10 +12,13 @@ describe('Render bridge (render/app.mts)', () => {
   let port: number;
   let base: string;
 
-  beforeAll(async () => {
+  beforeEach(() => {
     vi.stubEnv('LLM_API_KEY', undefined);
     vi.stubEnv('GEMINI_API_KEY', undefined);
     vi.stubEnv('VITE_GEMINI_API_KEY', undefined);
+  });
+
+  beforeAll(async () => {
     await new Promise<void>((resolve) => {
       server.listen(0, () => {
         port = (server.address() as { port: number }).port;
@@ -25,7 +28,13 @@ describe('Render bridge (render/app.mts)', () => {
     });
   });
 
-  afterEach(() => vi.unstubAllEnvs());
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+  afterAll(() => new Promise<void>((resolve, reject) => {
+    server.close(error => error ? reject(error) : resolve());
+  }));
 
   it('serves the built SPA (index.html fallback) with the right content type', async () => {
     if (!fs.existsSync(path.join(path.resolve(import.meta.dirname, '..', 'dist'), 'index.html'))) {
@@ -59,7 +68,33 @@ describe('Render bridge (render/app.mts)', () => {
     expect(body.error).toMatch(/not configured/);
   });
 
-  it('blocks cross-origin POSTs exactly as the Netlify function does', async () => {
+  it('returns relay findings through the HTTP bridge behind the Render proxy', async () => {
+    vi.stubEnv('LLM_API_KEY', 'test-relay-key');
+    vi.stubEnv('LLM_BASE_URL', 'https://relay.example/v1');
+    vi.stubEnv('LLM_MODEL', 'test-model');
+    const httpFetch = globalThis.fetch;
+    const upstream = vi.fn<typeof fetch>().mockResolvedValue(Response.json({
+      choices: [{ message: { content: '{"findings":[]}' } }],
+    }));
+    vi.stubGlobal('fetch', upstream);
+    const res = await httpFetch(`${base}/api/llm`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Origin: base.replace('http:', 'https:'),
+        'X-Forwarded-Proto': 'https',
+      },
+      body: JSON.stringify({ input: 'We need a website for our new business launch.' }),
+    });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ findings: [] });
+    expect(upstream).toHaveBeenCalledExactlyOnceWith('https://relay.example/v1/chat/completions', expect.objectContaining({
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer test-relay-key' },
+      body: expect.stringContaining('"model":"test-model"'),
+    }));
+  });
+
+  it('blocks cross-origin POSTs in the API handler', async () => {
     const res = await fetch(`${base}/api/llm`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Origin: 'https://evil.example' },

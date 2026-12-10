@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { runPipeline, type LlmFinding } from '../index';
 
-it.skipIf(process.env.BRIEFREADY_LIVE !== '1')('extracts a synthetic 500-word message through Netlify Dev', async () => {
+it.skipIf(process.env.BRIEFREADY_LIVE !== '1')('extracts a synthetic 500-word message through the Render server', async () => {
   const input = 'We need a three-page website with a contact form. Our budget is $2000. I will supply all text and images. Launch is January 15, 2027. ' +
     'The audience is our existing customers who want to learn about the services we offer and contact our team for details. '.repeat(21);
   const start = performance.now();

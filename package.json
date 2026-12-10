@@ -11,7 +11,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "lint": "eslint src netlify render",
+    "lint": "eslint src render",
     "start": "tsx render/server.mts",
     "evaluate": "vitest run src/pipeline/evaluation.test.ts",
     "test:live": "vitest run src/pipeline/providers/llm.live.test.ts",
@@ -24,7 +24,6 @@
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
     "@eslint/js": "^9.39.5",
-    "@netlify/functions": "^6.2.0",
     "@playwright/test": "^1.65.2",
     "@types/node": "^22.20.7",
     "@types/react": "^18.3.12",

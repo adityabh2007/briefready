@@ -3,31 +3,13 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import handler from '../netlify/functions/llm.mts';
+import handler from './llm.mts';
 
 /**
- * Render-hostable server for BriefReady — one Node service that serves both
- * the static bundle and the LLM bridge, with no framework dependency.
- *
- * Design goal: reuse the exact code path already tested for Netlify. The
- * `/api/llm` route delegates to `netlify/functions/llm.mts`, the same
- * Web API handler (`Request` in, `Response` out) that Netlify runs. It already
- * enforces the origin check, input validation, and the LLM call with
- * credential isolation — so hosting on Render only changes *where* the process
- * runs and *which* env vars are set, not the logic.
- *
- * Env vars (all optional; the app still works with bundled samples):
- *   LLM_API_KEY, LLM_MODEL (legacy GEMINI_* settings remain supported),
- *   GOOGLE_GEMINI_BASE_URL, NETLIFY_AI_GATEWAY_KEY — same names as the Netlify
- *   function reads, so moving between hosts is just moving env vars.
- *
- *   LLM_BASE_URL — optional OpenAI-compatible relay base (e.g.
- *   https://api.chatanywhere.org/v1). When set, the same extraction runs
- *   through the relay's /chat/completions with Bearer auth instead of
- *   Google's API, so LLM_API_KEY can hold the relay's key. The
- *   credential-isolation guard still applies.
- *
- * `BRIEFREADY_DIST` points at the built static bundle (default: ../dist).
+ * Render server: serves dist/ and forwards /api/llm to the Web API handler.
+ * Configure LLM_API_KEY, LLM_MODEL and optional LLM_BASE_URL for a relay.
+ * Legacy GEMINI_* settings remain supported; samples work without a key.
+ * BRIEFREADY_DIST overrides the static bundle directory (default: ../dist).
  */
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -35,7 +17,7 @@ const distDir = process.env.BRIEFREADY_DIST
   ? path.resolve(process.env.BRIEFREADY_DIST)
   : path.resolve(here, '..', 'dist');
 
-// Mirror the Netlify function's request cap (~96KB) so oversized bodies are
+// Cap incoming requests (~96KB) so oversized bodies are
 // rejected before they reach the handler or the model.
 const MAX_REQUEST_BYTES = 96_000;
 
@@ -95,7 +77,7 @@ async function bridgeLlm(req: IncomingMessage, res: ServerResponse, pathname: st
 
   // Build the Web Request the handler expects: absolute URL (the handler runs
   // `new URL(request.url).origin`), forwarded JSON content-type, and the real
-  // browser Origin so the handler's cross-origin check behaves as on Netlify.
+  // browser Origin for the handler's cross-origin check.
   const headers: Record<string, string> = { 'content-type': 'application/json' };
   if (req.headers.origin) headers['origin'] = req.headers.origin;
 

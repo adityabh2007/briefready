@@ -106,9 +106,7 @@ export async function extractLlmFindings(
  * the live path. `relayBaseUrl` is the OpenAI-style base (ending in /v1); the
  * endpoint is `${relayBaseUrl}/chat/completions`. The key goes on
  * `Authorization: Bearer`, and the same findings contract is parsed from the
- * reply. The credential-isolation guard in the handler still decides which key
- * string is selected, so a Netlify AI Gateway credential is never what reaches
- * the relay.
+ * reply.
  */
 async function extractViaRelay(
   rawInput: string,

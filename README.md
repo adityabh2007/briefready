@@ -40,23 +40,20 @@ Existing `GEMINI_API_KEY`, `GEMINI_MODEL`, and `GEMINI_RELAY_BASE_URL` settings
 remain supported as fallbacks; generic settings take precedence. Legacy
 `VITE_GEMINI_API_KEY` and `VITE_GEMINI_MODEL` are server-only fallbacks too.
 Without a base URL, the existing direct Google API path remains available,
-with `gemini-2.5-flash` as its default model. Netlify AI Gateway credentials
-are not forwarded to the provider.
+with `gemini-2.5-flash` as its default model.
 
-Run `netlify dev --port 8889` for the API locally; plain `npm run dev` supports
-offline samples only. A 429 response indicates a site or provider rate limit.
+Build with `npm run build`, then run
+`PORT=8889 node --env-file=.env --import tsx render/server.mts` for the API
+locally (put the server settings above in `.env`). Plain `npm run dev`
+supports offline samples only. A 429 response indicates a site or provider rate limit.
 
 ## Hosting
 
 BriefReady is a plain static bundle plus one API bridge, so it runs on any
 host that can serve `dist/` and execute a Node service.
 
-**Netlify** (currently used): the static bundle plus the same `/api/llm`
-handler, configured in `netlify/` and `netlify.toml`.
-
-**Render**: one Node service serves the bundle *and* bridges `/api/llm` to
-the exact same handler (`render/app.mts` reuses `netlify/functions/llm.mts`
-— no logic is duplicated). To deploy:
+**Render**: one Node service serves the bundle and `/api/llm` using
+`render/app.mts` and `render/llm.mts`. To deploy:
 
 ```bash
 # local check
@@ -126,7 +123,7 @@ npm run lint
 npm test
 npm run build
 npm run evaluate
-BRIEFREADY_LIVE=1 npm run test:live  # opt-in; requires Netlify Dev on port 8889; sends only synthetic text
+BRIEFREADY_LIVE=1 npm run test:live  # opt-in; requires the Render server on port 8889; sends only synthetic text
 ```
 
 | Measurement | Result | Scope |
@@ -183,6 +180,7 @@ coverage and unverified areas. Run it locally with:
 
 ```bash
 npx playwright install chromium
+npm run build
 npm run test:e2e
 ```
 
@@ -200,9 +198,5 @@ on both requests.** See [the refreshed scorecard](docs/acceptance-report.md) and
 
 ![Actual ChatAnywhere validation failure](docs/screenshots/live-error.png)
 
-## Netlify deployment
-
-`netlify.toml` builds with Node 22 using `npm run build` and publishes `dist`.
-Netlify serves LLM requests through the function at `/api/llm`; the hosted
-samples also work without that endpoint. After deploying, verify one bundled sample
-and one synthetic custom message in LLM mode.
+After deploying on Render, verify one bundled sample and one synthetic custom
+message in LLM mode.

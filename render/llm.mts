@@ -1,6 +1,5 @@
-import type { Config } from '@netlify/functions';
-import { extractLlmFindings, LlmHttpError, LlmOutputError } from '../lib/llm';
-import { SourceBuffer } from '../../src/pipeline/sourceBuffer';
+import { extractLlmFindings, LlmHttpError, LlmOutputError } from './lib/llm';
+import { SourceBuffer } from '../src/pipeline/sourceBuffer';
 
 const MAX_INPUT_LENGTH = 16_000;
 const MAX_REQUEST_LENGTH = MAX_INPUT_LENGTH * 6 + 32;
@@ -11,10 +10,7 @@ function json(body: unknown, status = 200, headers?: Record<string, string>) {
 }
 
 function getLlmApiKey() {
-  const key = (process.env.LLM_API_KEY?.trim() || process.env.GEMINI_API_KEY?.trim());
-  const gatewayKey = process.env.NETLIFY_AI_GATEWAY_KEY?.trim();
-  const isGatewayConfig = Boolean(process.env.GOOGLE_GEMINI_BASE_URL?.trim() || (key && key === gatewayKey));
-  return (!isGatewayConfig && key) || process.env.VITE_GEMINI_API_KEY?.trim();
+  return process.env.LLM_API_KEY?.trim() || process.env.GEMINI_API_KEY?.trim() || process.env.VITE_GEMINI_API_KEY?.trim();
 }
 
 export default async function handler(request: Request) {
@@ -50,18 +46,9 @@ export default async function handler(request: Request) {
   const model = (process.env.LLM_MODEL?.trim() || process.env.GEMINI_MODEL?.trim() || process.env.VITE_GEMINI_MODEL?.trim() || (relayBaseUrl ? 'gpt-4.1-mini' : 'gemini-2.5-flash')).replace(/^models\//, '');
   if (!apiKey) return json({ error: 'LLM is not configured for this site. You can still try a bundled sample.' }, 503);
 
-  // OpenAI-compatible relay mode: when LLM_BASE_URL is set (e.g.
-  // https://api.chatanywhere.org/v1), the configured key is sent to the relay
-  // instead of Google. The credential-isolation guard above still decides
-  // which key string is selected, so a Netlify AI Gateway key is never what
-  // reaches the relay.
   const provider = relayBaseUrl ? 'The LLM provider' : 'Google';
 
-  // Free-tier structured-output responses can exceed the old 25s budget (the
-  // live 504s fired at exactly this ceiling). 55s gives headroom; if this
-  // account's Function execution limit is lower, the platform will cut the run
-  // short first — check the Netlify logs after a deploy and lower the timeout
-  // to match.
+  // Allow 55s across the initial request and one schema retry.
   const timeout = AbortSignal.timeout(55_000);
   try {
     const findings = await extractLlmFindings(input, {
@@ -97,8 +84,3 @@ export default async function handler(request: Request) {
     return json({ error: 'LLM could not analyze this message right now. Try again or use a bundled sample.' }, 502);
   }
 }
-
-export const config: Config = {
-  path: '/api/llm',
-  rateLimit: { windowLimit: 5, windowSize: 60, aggregateBy: ['ip', 'domain'] },
-};
