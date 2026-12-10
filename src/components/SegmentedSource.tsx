@@ -57,7 +57,8 @@ export function SegmentedSource({ text, vagueHits, activeSpan }: Props) {
   useEffect(() => {
     if (activeSpan && ref.current) {
       const el = ref.current.querySelector('[data-hl="quote"]');
-      el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      // Finish pin navigation before another click or focus scroll can interrupt it.
+      el?.scrollIntoView({ behavior: 'instant', block: 'center' });
     }
   }, [activeSpan]);
 

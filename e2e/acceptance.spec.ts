@@ -26,7 +26,8 @@ test('LLM builds a brief without a visitor key and samples stay offline', async 
   expect(requests).toBe(1);
 });
 
-test('samples, pins, tooltips, edits and reset', async ({ page }) => {
+for (const width of [1280, 375]) test('samples, pins, tooltips, edits and reset at ' + width, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 });
   for (const name of ['Vague one-line DM', 'Email brief snippet', 'Self-contradicting email']) {
     await page.getByRole('button', { name, exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Original message' })).toBeVisible();
