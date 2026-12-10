@@ -1,0 +1,22 @@
+# Render Blueprint — one Node service that serves the built static bundle and
+# the /api/gemini bridge. Import at https://render.com/new (Blueprint).
+#
+# The build step produces dist/; the start step boots the same bridge the
+# tests use. Set GEMINI_API_KEY (and optionally GEMINI_MODEL) as service
+# environment variables — same names the Netlify function reads.
+
+services:
+  - type: web
+    name: briefready
+    runtime: node
+    plan: free
+    region: oregon
+    buildCommand: npm ci && npm run build
+    startCommand: npx tsx render/server.mts
+    healthCheckPath: /
+    envVars:
+      - key: NODE_VERSION
+        value: '22'
+    # Add your key in the Render dashboard (never commit it):
+    #   GEMINI_API_KEY  (required for the live "Free Gemini" path)
+    #   GEMINI_MODEL    (optional; defaults to gemini-2.5-flash)
