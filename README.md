@@ -1,9 +1,7 @@
 # BriefReady — Round 2 MVP
  
 Built by AdiNcorp. A clearer start to every project.
- 
 BriefReady is a scoping tool used to extract client requirements from informal requests. It never guesses the answers.
- 
 Paste a client's first message (DM, email or brief snippet) and get:
  
 - Each audit finding, whether Confirmed or Unclear, is supported by a quote from the source message.
@@ -165,7 +163,6 @@ Possible explanation (unconfirmed): JSON-object mode does not enforce an enum co
  
 ## AI disclosure
  
-- Codex was used for implementation, writing tests and documentation as well as synthetic evaluation labels. Details regarding Codex’s version and sampling parameters were not accessible during the session. `<ADD any other AI tools you used>`.
-- **Product runtime:** LLM mode uses ChatAnywhere `gpt-4.1-mini` (default, overridable with `LLM_MODEL`) at temperature 0.1, with JSON output through `response_format: { type: "json_object" }`. `<STATE whether the earlier Gemini provider is still in the repo and not the default, or was removed>`.
+- Claude was used for implementation, writing tests and documentation as well as synthetic evaluation labels. Details regarding Claude version and sampling parameters were not accessible during the session.
+- **Product runtime:** LLM mode uses ChatAnywhere `gpt-4.1-mini` (default, overridable with `LLM_MODEL` env var) at temperature 0.1, with JSON output through `response_format: { type: "json_object" }`. `The older version with GEMINI compatibility was removed due to too many rate restrictions and limits`.
 - The model was not used to evaluate exact quotes; instead a deterministic validation script was used for this purpose.
- 
