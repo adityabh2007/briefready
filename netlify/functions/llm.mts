@@ -1,5 +1,5 @@
 import type { Config } from '@netlify/functions';
-import { extractGeminiFindings, GeminiHttpError, GeminiOutputError } from '../lib/gemini';
+import { extractLlmFindings, LlmHttpError, LlmOutputError } from '../lib/llm';
 import { SourceBuffer } from '../../src/pipeline/sourceBuffer';
 
 const MAX_INPUT_LENGTH = 16_000;
@@ -10,8 +10,8 @@ function json(body: unknown, status = 200, headers?: Record<string, string>) {
   return Response.json(body, { status, headers: { 'Cache-Control': 'no-store', ...headers } });
 }
 
-function getGoogleApiKey() {
-  const key = process.env.GEMINI_API_KEY?.trim();
+function getLlmApiKey() {
+  const key = (process.env.LLM_API_KEY?.trim() || process.env.GEMINI_API_KEY?.trim());
   const gatewayKey = process.env.NETLIFY_AI_GATEWAY_KEY?.trim();
   const isGatewayConfig = Boolean(process.env.GOOGLE_GEMINI_BASE_URL?.trim() || (key && key === gatewayKey));
   return (!isGatewayConfig && key) || process.env.VITE_GEMINI_API_KEY?.trim();
@@ -45,17 +45,17 @@ export default async function handler(request: Request) {
   }
   if (!source.hasContext()) return json({ findings: [] });
 
-  const apiKey = getGoogleApiKey();
-  const model = (process.env.GEMINI_MODEL?.trim() || process.env.VITE_GEMINI_MODEL?.trim() || 'gemini-2.5-flash').replace(/^models\//, '');
-  if (!apiKey) return json({ error: 'Gemini is not configured for this site. You can still try a bundled sample.' }, 503);
+  const apiKey = getLlmApiKey();
+  const relayBaseUrl = process.env.LLM_BASE_URL?.trim() || process.env.GEMINI_RELAY_BASE_URL?.trim() || undefined;
+  const model = (process.env.LLM_MODEL?.trim() || process.env.GEMINI_MODEL?.trim() || process.env.VITE_GEMINI_MODEL?.trim() || (relayBaseUrl ? 'gpt-4.1-mini' : 'gemini-2.5-flash')).replace(/^models\//, '');
+  if (!apiKey) return json({ error: 'LLM is not configured for this site. You can still try a bundled sample.' }, 503);
 
-  // OpenAI-compatible relay mode: when GEMINI_RELAY_BASE_URL is set (e.g.
+  // OpenAI-compatible relay mode: when LLM_BASE_URL is set (e.g.
   // https://api.chatanywhere.org/v1), the configured key is sent to the relay
   // instead of Google. The credential-isolation guard above still decides
   // which key string is selected, so a Netlify AI Gateway key is never what
   // reaches the relay.
-  const relayBaseUrl = process.env.GEMINI_RELAY_BASE_URL?.trim() || undefined;
-  const provider = relayBaseUrl ? 'the Gemini relay' : 'Google';
+  const provider = relayBaseUrl ? 'The LLM provider' : 'Google';
 
   // Free-tier structured-output responses can exceed the old 25s budget (the
   // live 504s fired at exactly this ceiling). 55s gives headroom; if this
@@ -64,7 +64,7 @@ export default async function handler(request: Request) {
   // to match.
   const timeout = AbortSignal.timeout(55_000);
   try {
-    const findings = await extractGeminiFindings(input, {
+    const findings = await extractLlmFindings(input, {
       apiKey,
       model,
       relayBaseUrl,
@@ -73,32 +73,32 @@ export default async function handler(request: Request) {
     return json({ findings });
   } catch (error) {
     if (timeout.aborted) {
-      console.warn('Gemini request timed out');
-      return json({ error: 'Gemini took too long to respond. Try again in a moment.' }, 504);
+      console.warn('LLM request timed out');
+      return json({ error: 'LLM took too long to respond. Try again in a moment.' }, 504);
     }
-    if (error instanceof GeminiHttpError) {
-      console.warn('Gemini rejected the request', { kind: error.kind, status: error.status });
+    if (error instanceof LlmHttpError) {
+      console.warn('LLM rejected the request', { kind: error.kind, status: error.status });
       switch (error.kind) {
         case 'credentials':
-          return json({ error: `${provider} rejected the site’s Gemini credentials. The site owner needs to check the key.` }, 503);
+          return json({ error: `${provider} rejected the site’s LLM credentials. The site owner needs to check the key.` }, 503);
         case 'access':
-          return json({ error: `${provider} denied this site access to Gemini. The site owner needs to check API and model access.` }, 503);
+          return json({ error: `${provider} denied this site access to LLM. The site owner needs to check API and model access.` }, 503);
         case 'model':
-          return json({ error: 'The configured Gemini model is unavailable. The site owner needs to check the model setting.' }, 503);
+          return json({ error: 'The configured LLM model is unavailable. The site owner needs to check the model setting.' }, 503);
         case 'quota':
-          return json({ error: 'Gemini’s shared quota has been reached. Try again later or use a bundled sample.' }, 429);
+          return json({ error: 'LLM’s shared quota has been reached. Try again later or use a bundled sample.' }, 429);
       }
     } else {
-      console.warn('Gemini request failed or returned invalid findings', {
-        kind: error instanceof GeminiOutputError ? 'output' : 'transport',
-        reason: error instanceof GeminiOutputError ? error.message : 'Request failed before valid findings were received.',
+      console.warn('LLM request failed or returned invalid findings', {
+        kind: error instanceof LlmOutputError ? 'output' : 'transport',
+        reason: error instanceof LlmOutputError ? error.message : 'Request failed before valid findings were received.',
       });
     }
-    return json({ error: 'Gemini could not analyze this message right now. Try again or use a bundled sample.' }, 502);
+    return json({ error: 'LLM could not analyze this message right now. Try again or use a bundled sample.' }, 502);
   }
 }
 
 export const config: Config = {
-  path: '/api/gemini',
+  path: '/api/llm',
   rateLimit: { windowLimit: 5, windowSize: 60, aggregateBy: ['ip', 'domain'] },
 };

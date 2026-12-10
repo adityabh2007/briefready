@@ -14,7 +14,7 @@
     "lint": "eslint src netlify render",
     "start": "tsx render/server.mts",
     "evaluate": "vitest run src/pipeline/evaluation.test.ts",
-    "test:live": "vitest run src/pipeline/providers/gemini.live.test.ts",
+    "test:live": "vitest run src/pipeline/providers/llm.live.test.ts",
     "test:e2e": "playwright test"
   },
   "dependencies": {

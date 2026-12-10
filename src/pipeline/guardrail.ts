@@ -1,5 +1,5 @@
 import type { LlmFinding, VerifiedFinding, GuardrailReport } from './types';
-import { SCOPING_CHECKLIST } from './vagueness';
+import { SCOPING_CHECKLIST, VAGUE_LEXICON } from './vagueness';
 import { SourceBuffer } from './sourceBuffer';
 
 /**
@@ -13,6 +13,7 @@ import { SourceBuffer } from './sourceBuffer';
  *    classification, and the zero-assumption rule forbids presenting it.
  *  - Missing findings are checklist items: their quote is forced to null by
  *    design, so they always survive (the checklist, not the model, defines them).
+ *  - Confirmed quotes containing detected vague terms become Unclear.
  *  - Duplicate (category, quote) pairs keep only the first occurrence.
  */
 export function runGuardrail(buffer: SourceBuffer, raw: LlmFinding[]): GuardrailReport {
@@ -20,6 +21,7 @@ export function runGuardrail(buffer: SourceBuffer, raw: LlmFinding[]): Guardrail
     return { findings: [], droppedCount: 0, noContext: true };
   }
 
+  const vagueHits = buffer.vagueHits();
   const seen = new Set<string>();
   const kept: VerifiedFinding[] = [];
   let dropped = 0;
@@ -59,6 +61,18 @@ export function runGuardrail(buffer: SourceBuffer, raw: LlmFinding[]): Guardrail
       // Quote does not appear in the client message → the model invented it.
       dropped += 1;
       continue;
+    }
+    if (f.status === 'Confirmed') {
+      const hit = vagueHits.find(hit => hit.span[0] >= span[0] && hit.span[1] <= span[1]);
+      if (hit) {
+        const term = VAGUE_LEXICON.find(entry => entry.term === hit.term);
+        f = {
+          ...f,
+          status: 'Unclear',
+          risk_note: term?.note ?? 'Vague wording needs clarification.',
+          clarification_question: `What specifically do you mean by “${hit.term}” in “${buffer.rawSpan(span)}”?`,
+        };
+      }
     }
     seen.add(key);
     push(f, buffer.rawSpan(span), span);

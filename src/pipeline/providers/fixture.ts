@@ -213,7 +213,7 @@ export class MockProvider implements FindingProvider {
     const match = FIXTURES.find((f) => f.input.replace(/\s+/g, ' ').trim() === norm);
     // Fixture inputs are the demo path; unmatched inputs return the honest
     // "no context" result rather than invented findings.
-    if (!match) throw new Error('Sample demo supports bundled examples only. Select Gemini to analyse your own message.');
+    if (!match) throw new Error('Sample demo supports bundled examples only. Select LLM to analyse your own message.');
     return Promise.resolve(match.findings);
   }
 }

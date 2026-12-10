@@ -94,3 +94,23 @@ describe('runGuardrail', () => {
     expect(rep.noContext).toBe(true);
   });
 });
+
+
+it.each([
+  ['Budget is around $2,000.', 'Unclear'],
+  ['Budget is approximately $2,000.', 'Unclear'],
+  ['Please keep it fast and mobile friendly.', 'Unclear'],
+  ['Budget is $2,000.', 'Confirmed'],
+])('checks ambiguity independently of the model: %s', (quote, status) => {
+  const buffer = new SourceBuffer(`We need a website for our business. ${quote}`);
+  const report = runGuardrail(buffer, [{
+    category: 'Constraints', status: 'Confirmed', exact_quote: quote,
+    risk_note: 'Confirmed by model', clarification_question: '', item_key: 'budget',
+  }]);
+  expect(report.findings[0]).toMatchObject({ status, exact_quote: quote, item_key: 'budget' });
+  expect(buffer.rawSpan(report.findings[0].span!)).toBe(quote);
+  if (status === 'Unclear') {
+    expect(report.findings[0].clarification_question).toBeTruthy();
+    expect(report.findings[0].risk_note).not.toBe('Confirmed by model');
+  }
+});

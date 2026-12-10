@@ -21,38 +21,41 @@ npm run dev          # http://localhost:5173
 
 The app works **fully offline** out of the box (default `MockProvider` + bundled sample inputs).
 
-## Using Gemini
+## Using the LLM API
 
-Select **Gemini API**, paste your message and choose **Build brief**. No visitor key
-is needed. The browser sends the text to the same-site Netlify Function, which
-reads the site's Gemini key and model at runtime. Neither is supplied by the browser.
+Select **LLM API**, paste your message and choose **Build brief**. The browser
+calls `/api/llm`; the server reads the provider credentials at runtime.
 
-For new setups, use `GEMINI_API_KEY` and optionally `GEMINI_MODEL` in the Netlify
-Functions scope. Existing `VITE_GEMINI_API_KEY` and `VITE_GEMINI_MODEL` settings
-still work as server-side fallbacks. Vite does not expose either to the browser.
-The function calls Google directly with a project-configured key; it does not
-use Netlify AI Gateway credentials as a fallback.
-Run `netlify dev --port 8889` to use the function locally; plain `npm run dev`
-supports the offline samples only.
+For ChatAnywhere, configure these server-side environment variables:
 
-Google's [rate limits](https://ai.google.dev/gemini-api/docs/rate-limits) vary by
-project, model and usage tier; inspect your account's active limits in AI Studio.
-A 429 response can mean the site's limit of five requests per minute per IP
-and domain or Google's shared quota has been reached. Try again later or use
-a bundled sample.
-The default remains `gemini-2.5-flash`; verify access before demos and consult
-[model deprecations](https://ai.google.dev/gemini-api/docs/deprecations).
+```env
+LLM_API_KEY=<your-chatanywhere-key>
+LLM_BASE_URL=https://api.chatanywhere.org/v1
+LLM_MODEL=gpt-4.1-mini
+```
+
+Requests use the OpenAI-compatible `/chat/completions` endpoint with Bearer
+authentication and JSON output. Relay mode defaults to `gpt-4.1-mini`.
+Existing `GEMINI_API_KEY`, `GEMINI_MODEL`, and `GEMINI_RELAY_BASE_URL` settings
+remain supported as fallbacks; generic settings take precedence. Legacy
+`VITE_GEMINI_API_KEY` and `VITE_GEMINI_MODEL` are server-only fallbacks too.
+Without a base URL, the existing direct Google API path remains available,
+with `gemini-2.5-flash` as its default model. Netlify AI Gateway credentials
+are not forwarded to the provider.
+
+Run `netlify dev --port 8889` for the API locally; plain `npm run dev` supports
+offline samples only. A 429 response indicates a site or provider rate limit.
 
 ## Hosting
 
 BriefReady is a plain static bundle plus one API bridge, so it runs on any
 host that can serve `dist/` and execute a Node service.
 
-**Netlify** (currently used): the static bundle plus the same `/api/gemini`
+**Netlify** (currently used): the static bundle plus the same `/api/llm`
 handler, configured in `netlify/` and `netlify.toml`.
 
-**Render**: one Node service serves the bundle *and* bridges `/api/gemini` to
-the exact same handler (`render/app.mts` reuses `netlify/functions/gemini.mts`
+**Render**: one Node service serves the bundle *and* bridges `/api/llm` to
+the exact same handler (`render/app.mts` reuses `netlify/functions/llm.mts`
 — no logic is duplicated). To deploy:
 
 ```bash
@@ -61,29 +64,18 @@ npm run build
 npm start                    # tsx render/server.mts → http://localhost:3000
 ```
 
-For Render's host UI, import the `render.yaml` Blueprint
-(render.com/new → Blueprint) and set `GEMINI_API_KEY` (and optionally
-`GEMINI_MODEL`) as service env vars — the same variable names the Netlify
-function reads. The offline samples work with no key.
+For Render's host UI, import the `render.yaml` Blueprint and set `LLM_API_KEY`
+and optionally `LLM_MODEL` as service environment variables. The Blueprint
+sets `LLM_BASE_URL=https://api.chatanywhere.org/v1`. Offline samples work
+without a key.
 
-**Relay mode (used on Render):** the Blueprint pre-fills
-`GEMINI_RELAY_BASE_URL=https://api.chatanywhere.org/v1`, so the live Gemini
-path is served through the OpenAI-compatible chatanywhere relay instead of
-Google's API. When this var is set, `GEMINI_API_KEY` must be the relay's API
-key, and the extraction is POSTed to the relay's `/chat/completions` with the
-same rules and findings contract. To instead call Google directly from Render,
-leave `GEMINI_RELAY_BASE_URL` unset and put a Google project key in
-`GEMINI_API_KEY`. The credential-isolation guard still applies: a Netlify AI
-Gateway key is never sent to either endpoint.
-
-Because the browser always calls the same-origin `/api/gemini` path, the app
+Because the browser always calls the same-origin `/api/llm` path, the app
 code needs no changes between hosts — only the service and its env vars move.
 
 BriefReady uses no database, cookies, local storage or analytics for client messages.
-Refresh discards messages and edits. Gemini mode sends the message through Netlify
-to Google over HTTPS. Provider retention and data use are governed by
-[Google's API terms](https://ai.google.dev/gemini-api/terms); free-tier data may be
-used to improve products. Offline samples make no model request.
+Refresh discards messages and edits. LLM mode sends messages through the server
+to the configured provider over HTTPS, subject to that provider's retention
+and data-use policies. Offline samples make no model request.
 
 ## Architecture
 
@@ -99,7 +91,7 @@ InputLayer → Preprocessing → LLM extraction (FindingProvider) → Guardrail 
 | Guardrail | `guardrail.ts` | Case/whitespace-insensitive substring verification; drop ungrounded entries; dedupe |
 | Vagueness | `vagueness.ts` | Deterministic lexicon + fixed scoping checklist (`Missing` items are checklist-driven, never model-inferred) |
 | Assembler | `assembler.ts` | Brief sections, `To be confirmed` defaults, deterministic question-priority scoring |
-| Providers | `providers/fixture.ts`, `providers/gemini.ts` | `MockProvider` (default, offline) and `GeminiProvider` (free API, structured JSON output, `T ≈ 0.1`) behind one `FindingProvider` interface |
+| Providers | `providers/fixture.ts`, `providers/llm.ts` | `MockProvider` (default, offline) and `LlmProvider` (free API, structured JSON output, `T ≈ 0.1`) behind one `FindingProvider` interface |
 
 The UI (`src/components`) renders **only** guardrail output. Highlights are computed from the immutable source buffer, never from the DOM.
 
@@ -114,8 +106,8 @@ npm run build
 ## AI disclosure (Round 2 submission requirement)
 
 AI-assisted coding was used throughout construction. Model parameters used by the product:
-Gemini `gemini-2.5-flash` (default, overridden by `GEMINI_MODEL`), temperature `0.1`, JSON structured output
-via `responseSchema`. Exact quotes are verified by the deterministic guardrail; `Missing` findings are
+ChatAnywhere `gpt-4.1-mini` (relay default, overridden by `LLM_MODEL`), temperature `0.1`, JSON structured output
+via OpenAI-compatible `response_format: { type: "json_object" }` in relay mode. Exact quotes are verified by the deterministic guardrail; `Missing` findings are
 generated against a fixed scoping checklist, not against model interpretation of client intent.
 
 ## Known limitations (carried into Round 3)
@@ -143,12 +135,13 @@ BRIEFREADY_LIVE=1 npm run test:live  # opt-in; requires Netlify Dev on port 8889
 | Unsupported prefilled facts | 0/6 (0%) | Same fixtures; quote support, not semantic correctness |
 | Vagueness precision | 10/10 (100%) | Five separately labeled synthetic messages |
 | Vagueness recall | 10/12 (83.3%) | Misses “intuitive” and “user-friendly” |
-| Live extraction | 8.586 seconds, 0 dropped | One synthetic 467-word Gemini request |
+| Vagueness F1 | 90.9% | Same five synthetic messages |
+| Live extraction (10 Dec 2026) | 0/2 requests succeeded | ChatAnywhere returned invalid finding categories; HTTP 502 |
 
 Labels in `src/pipeline/evaluation.test.ts` were manually specified by the coding
 agent, independently of detector output; they are not an independent human evaluation.
-Run `npm run evaluate` to reproduce the counts. Sample fixture processing took
-15 ms in one local run. Live timing is one observation, not an SLA. The live
+Run `npm run evaluate` to reproduce the counts. The latest live check used the updated LLM configuration and failed validation
+on both synthetic requests; the second took approximately 16 seconds. The live
 integration test is skipped in normal CI to avoid secrets and network dependence.
 The email fixture deliberately includes one unsupported Netlify quote to exercise dropping.
 
@@ -161,12 +154,12 @@ They are a heuristic, not a language-understanding classifier.
 All unverified checklist decisions default to confirmation questions. Quoted findings
 can identify their checklist key; without that evidence the checklist stays open,
 even when a human might consider it answered. Classification still needs review.
-Requests share a 15-second timeout across the initial call and one schema retry.
+Requests share a 55-second timeout across the initial call and one schema retry.
 No retry is made for HTTP failures. No model error body or API key is logged.
 
 Codex assisted implementation, synthetic labels and tests. Its exact coding model
 and sampling parameters were not exposed. Product extraction uses temperature 0.1,
-JSON schema output and deterministic quote verification. No other construction
+JSON output and deterministic quote verification. No other construction
 AI tool is known from this session; the author should supplement earlier tool usage.
 
 ## Round 2 acceptance and export
@@ -193,15 +186,23 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
+Latest verification: **57 unit tests and 8 browser tests pass; live extraction failed
+on both requests.** See [the refreshed scorecard](docs/acceptance-report.md) and
+[machine-readable results](docs/verification-results.json).
+
 ### Synthetic sample screenshots
 
 ![Triage with pinned source quote](docs/screenshots/triage-pinned.png)
 ![Editable brief and To be confirmed fields](docs/screenshots/brief.png)
 ![Ranked questions and client message](docs/screenshots/questions.png)
 
+### Live verification error (10 December 2026)
+
+![Actual ChatAnywhere validation failure](docs/screenshots/live-error.png)
+
 ## Netlify deployment
 
 `netlify.toml` builds with Node 22 using `npm run build` and publishes `dist`.
-Netlify serves Gemini requests through the function at `/api/gemini`; the hosted
+Netlify serves LLM requests through the function at `/api/llm`; the hosted
 samples also work without that endpoint. After deploying, verify one bundled sample
-and one synthetic custom message in Gemini mode.
+and one synthetic custom message in LLM mode.

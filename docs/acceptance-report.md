@@ -1,66 +1,80 @@
-# Round 2 browser acceptance report
+# BriefReady verification — 10 December 2026
 
-## Environment and commands
+## Result
 
-Baseline: f05c6f0. Playwright Chromium (Chrome for Testing 159.0.8154.6) ran
-against a Vite development server on 127.0.0.1:5174. Only synthetic samples were
-used; no Gemini key was entered. Guardrail logic, schema and prompt are unchanged.
+The offline demo and automated browser flows pass. Live ChatAnywhere extraction
+is currently blocked by invalid category values: both synthetic requests returned
+HTTP 502 after the handler's automatic validation retry. Do not treat passing
+fixture tests as evidence that live extraction is ready.
 
-- Browser installation initially failed inside the sandbox; installation with permission succeeded.
-- `npm run test:e2e`: seven tests passed, including download and screenshots.
-- `npm run lint`: passed.
-- `npm test`: 33 passed, one opt-in live test skipped.
-- `npm run typecheck`: passed.
-- `npm run build`: passed.
-- `git diff --check`: passed.
+## Measured scorecard
 
-## Browser checks
+| Measurement | Result | Scope |
+|---|---:|---|
+| Unit/integration tests | 57/57 passed | One opt-in live test skipped in the normal suite |
+| Browser tests | 8/8 passed | Chromium, including a mocked LLM endpoint |
+| Fixture quote grounding | 13/13, 100% | Three usable bundled fixtures |
+| Unsupported confirmed facts | 0/6, 0% | Quote support, not semantic accuracy |
+| Vagueness precision | 10/10, 100% | Five agent-labeled synthetic messages |
+| Vagueness recall | 10/12, 83.3% | Misses “intuitive” and “user-friendly” |
+| Vagueness F1 | 90.9% | Harmonic mean of precision and recall |
+| Live request success | 0/2, 0% | Same synthetic 70-word email, two requests |
+| Build / TypeScript / lint | Passed | Current working tree |
 
-| Check | Evidence and result |
-|---|---|
-| Four samples | Three usable samples render expected Confirmed findings; near-empty shows the context message and removes results. |
-| Pinning | Clicked a Confirmed and Unclear finding for each usable sample; nonempty pinned highlight is in the viewport. |
-| Tooltips | Source vague highlights have nonempty native title decision notes. OS tooltip appearance is not verified. |
-| Edits | Edited a Confirmed field, checked unconfirmed badge, switched all views and verified persistence; new run resets the edit. |
-| Clipboard | Read exact single-question and whole-message contents from the real browser clipboard after clicking copy. |
-| Clipboard failure | Forced clipboard rejection; observed a manual-copy prompt with nonempty default text. |
-| Responsive | Email sample in all three views at 375, 768 and 1280 pixels: no document horizontal overflow or overlapping visible button/input/textarea bounding boxes. |
-| Keyboard | Tab traversal reaches samples, run, findings and view buttons with visible outline; Questions exposes both copy actions through Tab. |
-| Axe | All three email-sample views at all three widths have no serious/critical violations in the passing run. |
-| Export | Actual browser download named briefready-brief.md includes unconfirmed draft, ranked questions and client-message sections. |
-| Screenshots | Playwright captured triage-pinned.png, brief.png and questions.png from three synthetic samples. The desktop brief screenshot was also visually inspected. |
+These are separate measurements, not a composite accuracy score. No independent
+human labels or official judging rubric were supplied. Two live requests are
+insufficient to estimate a general failure rate.
 
-Bounding-box checks cover interactive controls, not every possible text overlap.
-The inspected brief screenshot has no obvious overlapping content; exhaustive
-visual acceptance across all states is not claimed.
+## Live configuration and findings
 
-## Failures and fixes
+The server loaded `.env` without printing its key. It selected `gpt-4.1-mini`
+through `https://api.chatanywhere.org/v1/chat/completions`, using the generic
+LLM environment variables. The production bundle ran through the local Render
+bridge at port 8889. No remote deployment was changed.
 
-1. Axe reported serious color-contrast failures on action buttons, privacy text,
-   inactive view buttons and the vague-term heading. Darkened emerald action/link
-   colors, muted slate text and amber heading. Responsive axe regression checks pass.
-2. A test harness deadlock awaited the clipboard failure click before dismissing
-   its prompt. Corrected the test ordering. This was not a product clipboard defect.
-3. Added a main landmark and aria-pressed state on view buttons as semantic
-   improvements. No screen-reader testing is claimed.
+Both requests reached output validation. The final logged failures were:
 
-No grounding, schema or prompt fixes were needed. Existing pinning, editing/reset
-and clipboard behavior passed without logic changes.
+- First request: `findings[6]: category must be a supported category.`
+- Second request: `findings[4]: category must be a supported category.`
 
-## Export
+The second response took approximately 16.0 seconds. No successful live brief
+was produced, so live quote-grounding and approximate-budget classification
+could not be scored. The unit regressions for “around $2,000” and “fast” pass;
+this does not establish live extraction success. Credentials and client data
+were not included in the report; only the bundled synthetic email was sent.
 
-Only unchanged Confirmed values are exported as facts. Other fact slots contain
-To be confirmed; edited text appears separately as User draft (unconfirmed).
-Markdown and HTML escaping prevents source/user text becoming document structure.
-A generator unit test and actual browser download cover this behavior. Export
-uses a local Blob, with no fetch or server call.
+## Browser acceptance
 
-## Not verified / remaining
+Eight Playwright tests pass, covering sample selection, no-context handling,
+quote pinning, vague-term tooltip attributes, editing/reset, clipboard success
+and manual fallback, Markdown download, and keyboard navigation. The LLM UI
+route test uses a mocked response; the two real requests above are separate.
 
-- Firefox, WebKit, physical mobile devices, screen readers and native tooltip appearance.
-- Every input, zoom level, font or browser configuration; exhaustive text overlap review.
-- Live Gemini/CORS behavior and latency in this pass; historical live results are from earlier runs.
-- Remote Netlify build/runtime and authentication. Configuration/manual steps exist; no deployment was attempted.
-- Updated GitHub CI workflow execution remotely in this pass.
-- Independent human-label evaluation and broad model accuracy; the CSV template is blank.
-- Explicit confirmation of edited facts and general source-to-finding hover navigation remain outside these tasks; pin-to-scroll is tested.
+At 375, 768 and 1280 pixels, all three email-sample views have no horizontal
+overflow, no overlapping interactive controls, and no serious/critical axe
+violations in this run. These checks do not cover every text overlap or assistive
+technology. The desktop brief and live-error screenshots were visually inspected.
+
+## Refreshed evidence
+
+- [Pinned triage](screenshots/triage-pinned.png)
+- [Editable brief](screenshots/brief.png)
+- [Questions](screenshots/questions.png)
+- [Actual live error](screenshots/live-error.png)
+- [Machine-readable measurements](verification-results.json)
+
+The first three images show offline samples, not successful live API responses.
+
+## Reproduction and remaining limits
+
+Run `npm test`, `npm run evaluate`, `npm run build`, `npm run lint`, and
+`npm run test:e2e`. The browser suite regenerates the three sample screenshots.
+For live checking, start the local bridge with
+`PORT=8889 node --env-file=.env --import tsx render/server.mts`, open localhost:8889,
+select LLM API, and submit the bundled email text. The live-error screenshot and
+JSON measurements were collected by an ad hoc Chromium verification script.
+
+Not tested: deployed hosting, Firefox/WebKit, physical devices, screen readers,
+independent human-label accuracy, long-run provider reliability, or load. The
+known live category-validation failure remains unresolved in this verification
+pass; product extraction code was not changed to improve a score.

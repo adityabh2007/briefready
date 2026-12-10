@@ -3,10 +3,10 @@ import AxeBuilder from '@axe-core/playwright';
 
 test.beforeEach(async ({ page }) => { await page.goto('/'); });
 
-test('Gemini builds a brief without a visitor key and samples stay offline', async ({ page }) => {
+test('LLM builds a brief without a visitor key and samples stay offline', async ({ page }) => {
   const input = 'We need a website for our new business launch.';
   let requests = 0;
-  await page.route('**/api/gemini', async route => {
+  await page.route('**/api/llm', async route => {
     requests += 1;
     expect(route.request().postDataJSON()).toEqual({ input });
     await route.fulfill({ json: { findings: [{
@@ -15,8 +15,8 @@ test('Gemini builds a brief without a visitor key and samples stay offline', asy
     }] } });
   });
 
-  await page.getByRole('button', { name: 'Gemini API' }).click();
-  await expect(page.getByLabel('Gemini API key')).toHaveCount(0);
+  await page.getByRole('button', { name: 'LLM API' }).click();
+  await expect(page.getByLabel('LLM API key')).toHaveCount(0);
   await page.locator('textarea').fill(input);
   await page.getByRole('button', { name: 'Build brief' }).click();
   await expect(page.locator('li button').filter({ hasText: 'Confirmed' }).first()).toContainText('a website');

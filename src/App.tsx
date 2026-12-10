@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import {
   FIXTURES,
-  GeminiProvider,
+  LlmProvider,
   MockProvider,
   noContextMessage,
   runPipeline,
@@ -17,7 +17,7 @@ type Tab = 'triage' | 'brief' | 'questions';
 
 export default function App() {
   const [input, setInput] = useState('');
-  const [provider, setProvider] = useState<'mock' | 'gemini'>('mock');
+  const [provider, setProvider] = useState<'mock' | 'llm'>('mock');
 
   const [result, setResult] = useState<PipelineResult | null>(null);
   const [busy, setBusy] = useState(false);
@@ -37,8 +37,8 @@ export default function App() {
     setResult(null);
     try {
       const p: FindingProvider =
-        mode === 'gemini'
-          ? new GeminiProvider()
+        mode === 'llm'
+          ? new LlmProvider()
           : new MockProvider();
       const res = await runPipeline(p, text, {
         onWarning: (m) => setError(m),
@@ -116,11 +116,11 @@ export default function App() {
               </button>
               <button
                 type="button"
-                aria-pressed={provider === 'gemini'}
-                onClick={() => setProvider('gemini')}
-                className={`px-3 py-1.5 font-medium ${provider === 'gemini' ? 'bg-slate-800 text-white' : 'bg-white text-slate-600'}`}
+                aria-pressed={provider === 'llm'}
+                onClick={() => setProvider('llm')}
+                className={`px-3 py-1.5 font-medium ${provider === 'llm' ? 'bg-slate-800 text-white' : 'bg-white text-slate-600'}`}
               >
-                Gemini API
+                LLM API
               </button>
             </div>
           </div>
@@ -134,12 +134,12 @@ export default function App() {
           </button>
         </div>
         <p className="mt-2 text-[11px] text-slate-600">
-          BriefReady keeps no database. Gemini mode sends your message to Google, subject to its data policies.
+          BriefReady keeps no database. LLM mode sends your message to the configured AI provider, subject to its data policies.
           English-first analysis; review all findings before sharing.
         </p>
       </div>
 
-      <p className="mt-3 text-xs text-slate-600">{input.trim() ? input.trim().split(/\s+/).length : 0} words · Up to 1,500 words · {provider === 'mock' ? 'Choose a sample to explore. Use Gemini for your own messages.' : 'No API key needed.'}</p>
+      <p className="mt-3 text-xs text-slate-600">{input.trim() ? input.trim().split(/\s+/).length : 0} words · Up to 1,500 words · {provider === 'mock' ? 'Choose a sample to explore. Use LLM for your own messages.' : 'No API key needed.'}</p>
       {!result && !busy && <div className="my-8 grid gap-4 sm:grid-cols-3">{['01 · Inspect the evidence', '02 · Resolve the unknowns', '03 · Send better questions'].map((label) => <div key={label} className="rounded-xl border border-slate-200 bg-white/70 p-5 text-sm font-medium text-slate-600">{label}</div>)}</div>}
       {error && (
         <div role="status" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-800">

@@ -3,28 +3,28 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import handler from '../netlify/functions/gemini.mts';
+import handler from '../netlify/functions/llm.mts';
 
 /**
  * Render-hostable server for BriefReady — one Node service that serves both
- * the static bundle and the Gemini bridge, with no framework dependency.
+ * the static bundle and the LLM bridge, with no framework dependency.
  *
  * Design goal: reuse the exact code path already tested for Netlify. The
- * `/api/gemini` route delegates to `netlify/functions/gemini.mts`, the same
+ * `/api/llm` route delegates to `netlify/functions/llm.mts`, the same
  * Web API handler (`Request` in, `Response` out) that Netlify runs. It already
- * enforces the origin check, input validation, and the Gemini call with
+ * enforces the origin check, input validation, and the LLM call with
  * credential isolation — so hosting on Render only changes *where* the process
  * runs and *which* env vars are set, not the logic.
  *
  * Env vars (all optional; the app still works with bundled samples):
- *   GEMINI_API_KEY, GEMINI_MODEL, VITE_GEMINI_API_KEY, VITE_GEMINI_MODEL,
+ *   LLM_API_KEY, LLM_MODEL (legacy GEMINI_* settings remain supported),
  *   GOOGLE_GEMINI_BASE_URL, NETLIFY_AI_GATEWAY_KEY — same names as the Netlify
  *   function reads, so moving between hosts is just moving env vars.
  *
- *   GEMINI_RELAY_BASE_URL — optional OpenAI-compatible relay base (e.g.
+ *   LLM_BASE_URL — optional OpenAI-compatible relay base (e.g.
  *   https://api.chatanywhere.org/v1). When set, the same extraction runs
  *   through the relay's /chat/completions with Bearer auth instead of
- *   Google's API, so GEMINI_API_KEY can hold the relay's key. The
+ *   Google's API, so LLM_API_KEY can hold the relay's key. The
  *   credential-isolation guard still applies.
  *
  * `BRIEFREADY_DIST` points at the built static bundle (default: ../dist).
@@ -77,7 +77,7 @@ function absoluteUrl(req: IncomingMessage, pathname: string): string {
   return `${proto}://${host}${pathname}`;
 }
 
-async function bridgeGemini(req: IncomingMessage, res: ServerResponse, pathname: string) {
+async function bridgeLlm(req: IncomingMessage, res: ServerResponse, pathname: string) {
   if (req.method !== 'POST') {
     res.writeHead(405, { 'Content-Type': 'application/json', Allow: 'POST' });
     res.end(JSON.stringify({ error: 'Use POST to submit a message.' }));
@@ -138,11 +138,11 @@ export function createBriefReadyServer() {
   return createServer((req, res) => {
     const url = new URL(req.url ?? '/', 'http://localhost');
 
-    if (url.pathname === '/api/gemini') {
-      bridgeGemini(req, res, url.pathname).catch((error: unknown) => {
-        console.error('Gemini bridge failed', error);
+    if (url.pathname === '/api/llm') {
+      bridgeLlm(req, res, url.pathname).catch((error: unknown) => {
+        console.error('LLM bridge failed', error);
         if (!res.headersSent) res.writeHead(500, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ error: 'Gemini could not be reached. Try a bundled sample.' }));
+        res.end(JSON.stringify({ error: 'LLM could not be reached. Try a bundled sample.' }));
       });
       return;
     }

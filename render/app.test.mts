@@ -13,6 +13,7 @@ describe('Render bridge (render/app.mts)', () => {
   let base: string;
 
   beforeAll(async () => {
+    vi.stubEnv('LLM_API_KEY', undefined);
     vi.stubEnv('GEMINI_API_KEY', undefined);
     vi.stubEnv('VITE_GEMINI_API_KEY', undefined);
     await new Promise<void>((resolve) => {
@@ -38,14 +39,14 @@ describe('Render bridge (render/app.mts)', () => {
     expect(await res.text()).toContain('BriefReady');
   });
 
-  it('rejects GET /api/gemini with 405 and the handler’s message', async () => {
-    const res = await fetch(`${base}/api/gemini`);
+  it('rejects GET /api/llm with 405 and the handler’s message', async () => {
+    const res = await fetch(`${base}/api/llm`);
     expect(res.status).toBe(405);
     expect(await res.json()).toEqual({ error: 'Use POST to submit a message.' });
   });
 
-  it('POST /api/gemini reaches the real handler (503 when no key is configured)', async () => {
-    const res = await fetch(`${base}/api/gemini`, {
+  it('POST /api/llm reaches the real handler (503 when no key is configured)', async () => {
+    const res = await fetch(`${base}/api/llm`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ input: 'Hi! Can you build me a modern looking website quickly?' }),
@@ -59,7 +60,7 @@ describe('Render bridge (render/app.mts)', () => {
   });
 
   it('blocks cross-origin POSTs exactly as the Netlify function does', async () => {
-    const res = await fetch(`${base}/api/gemini`, {
+    const res = await fetch(`${base}/api/llm`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Origin: 'https://evil.example' },
       body: JSON.stringify({ input: 'build me a website with a contact form' }),

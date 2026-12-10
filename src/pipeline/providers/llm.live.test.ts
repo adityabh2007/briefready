@@ -6,9 +6,9 @@ it.skipIf(process.env.BRIEFREADY_LIVE !== '1')('extracts a synthetic 500-word me
     'The audience is our existing customers who want to learn about the services we offer and contact our team for details. '.repeat(21);
   const start = performance.now();
   const result = await runPipeline({
-    name: 'Gemini',
+    name: 'LLM',
     async extractFindings(rawInput) {
-      const response = await fetch('http://localhost:8889/api/gemini', {
+      const response = await fetch('http://localhost:8889/api/llm', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ input: rawInput }),

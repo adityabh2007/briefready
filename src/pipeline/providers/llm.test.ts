@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import handler from '../../../netlify/functions/gemini.mts';
-import { GeminiProvider } from './gemini';
+import handler from '../../../netlify/functions/llm.mts';
+import { LlmProvider } from './llm';
 
 const site = 'https://briefready.example';
 const input = 'We need a website for our new business launch.';
@@ -10,7 +10,7 @@ const finding = {
 };
 
 function request(body: unknown = { input }, origin = site) {
-  return new Request(`${site}/api/gemini`, {
+  return new Request(`${site}/api/llm`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Origin: origin },
     body: JSON.stringify(body),
@@ -28,6 +28,9 @@ function relayOutput(jsonText: string) {
 }
 
 beforeEach(() => {
+  vi.stubEnv('LLM_API_KEY', undefined);
+  vi.stubEnv('LLM_MODEL', undefined);
+  vi.stubEnv('LLM_BASE_URL', undefined);
   vi.stubEnv('GEMINI_API_KEY', undefined);
   vi.stubEnv('GEMINI_MODEL', undefined);
   vi.stubEnv('GOOGLE_GEMINI_BASE_URL', undefined);
@@ -48,7 +51,7 @@ it('posts only message text from the browser and uses the configured key and mod
   const requests: string[] = [];
   vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
     requests.push(url);
-    if (url === '/api/gemini') {
+    if (url === '/api/llm') {
       expect(JSON.parse(String(init.body))).toEqual({ input });
       expect(new Headers(init.headers).has('x-goog-api-key')).toBe(false);
       return handler(new Request(`${site}${url}`, init));
@@ -58,7 +61,7 @@ it('posts only message text from the browser and uses the configured key and mod
     return modelOutput(JSON.stringify({ findings: [finding] }));
   }));
 
-  expect(await new GeminiProvider().extractFindings(input)).toEqual([{ ...finding, item_key: null }]);
+  expect(await new LlmProvider().extractFindings(input)).toEqual([{ ...finding, item_key: null }]);
   expect(requests).toHaveLength(2);
 });
 
@@ -109,7 +112,7 @@ it('prefers server-only configuration and retries malformed model output once', 
 });
 
 it.each([
-  { baseUrl: 'https://gateway.example/gemini', gatewayKey: undefined },
+  { baseUrl: 'https://gateway.example/llm', gatewayKey: undefined },
   { baseUrl: undefined, gatewayKey: 'gateway-test-key' },
 ])('does not send a Netlify AI Gateway credential to Google', async ({ baseUrl, gatewayKey }) => {
   vi.stubEnv('GEMINI_API_KEY', 'gateway-test-key');
@@ -143,7 +146,7 @@ it.each([
   const body = await response.text();
   expect(body).toContain(guidance);
   expect(body).not.toContain('private provider details');
-  expect(console.warn).toHaveBeenCalledExactlyOnceWith('Gemini rejected the request', { kind, status });
+  expect(console.warn).toHaveBeenCalledExactlyOnceWith('LLM rejected the request', { kind, status });
 });
 
 it('blocks cross-origin, oversized and low-context input before spending quota', async () => {
@@ -177,12 +180,12 @@ it('reports quota and configuration errors without exposing upstream details', a
 
 it('shows a useful error when the CDN throttles requests before the function runs', async () => {
   vi.stubGlobal('fetch', vi.fn(async () => new Response('Too Many Requests', { status: 429 })));
-  await expect(new GeminiProvider().extractFindings(input)).rejects.toThrow('too many requests');
+  await expect(new LlmProvider().extractFindings(input)).rejects.toThrow('too many requests');
 });
 
 
 it.each([
-  ['not JSON', 'Gemini returned invalid JSON. Please try again.'],
+  ['not JSON', 'LLM returned invalid JSON. Please try again.'],
   ['{"findings":[{}]}', 'findings[0]: category must be a string, not null or omitted.'],
 ])('diagnoses invalid relay output without logging its content: %s', async (content, reason) => {
   vi.stubEnv('GEMINI_RELAY_BASE_URL', 'https://api.chatanywhere.org/v1');
@@ -190,7 +193,7 @@ it.each([
   vi.stubGlobal('fetch', upstream);
   expect((await handler(request())).status).toBe(502);
   expect(upstream).toHaveBeenCalledTimes(2);
-  expect(console.warn).toHaveBeenCalledWith('Gemini request failed or returned invalid findings', {
+  expect(console.warn).toHaveBeenCalledWith('LLM request failed or returned invalid findings', {
     kind: 'output', reason,
   });
 });
@@ -198,7 +201,7 @@ it.each([
 it('does not log arbitrary transport error messages', async () => {
   vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('private upstream details')));
   expect((await handler(request())).status).toBe(502);
-  expect(console.warn).toHaveBeenCalledWith('Gemini request failed or returned invalid findings', {
+  expect(console.warn).toHaveBeenCalledWith('LLM request failed or returned invalid findings', {
     kind: 'transport', reason: 'Request failed before valid findings were received.',
   });
 });
@@ -220,4 +223,28 @@ it.each([
   const retry = JSON.parse(upstream.mock.calls[1][1].body);
   expect(retry.messages[2]).toEqual({ role: 'system', content: expect.stringContaining(`findings[0]: ${rule}`) });
   expect(retry.messages[2].content).not.toContain('website');
+});
+
+
+it('uses generic LLM settings in preference to legacy settings', async () => {
+  vi.stubEnv('LLM_API_KEY', 'generic-key');
+  vi.stubEnv('LLM_MODEL', 'gpt-4.1-mini');
+  vi.stubEnv('LLM_BASE_URL', 'https://api.chatanywhere.org/v1');
+  vi.stubEnv('GEMINI_RELAY_BASE_URL', 'https://legacy.example/v1');
+  const upstream = vi.fn().mockResolvedValue(relayOutput('{"findings":[]}'));
+  vi.stubGlobal('fetch', upstream);
+  expect((await handler(request())).status).toBe(200);
+  const [url, init] = upstream.mock.calls[0];
+  expect(url).toBe('https://api.chatanywhere.org/v1/chat/completions');
+  expect(new Headers(init.headers).get('Authorization')).toBe('Bearer generic-key');
+  expect(JSON.parse(init.body).model).toBe('gpt-4.1-mini');
+});
+
+it('defaults relay requests to gpt-4.1-mini', async () => {
+  vi.stubEnv('LLM_BASE_URL', 'https://api.chatanywhere.org/v1');
+  vi.stubEnv('VITE_GEMINI_MODEL', undefined);
+  const upstream = vi.fn().mockResolvedValue(relayOutput('{"findings":[]}'));
+  vi.stubGlobal('fetch', upstream);
+  expect((await handler(request())).status).toBe(200);
+  expect(JSON.parse(upstream.mock.calls[0][1].body).model).toBe('gpt-4.1-mini');
 });
