@@ -32,6 +32,8 @@ const FINDINGS_SCHEMA = {
 
 type GeminiFailure = 'credentials' | 'access' | 'model' | 'quota' | 'upstream';
 
+export class GeminiOutputError extends Error {}
+
 export class GeminiHttpError extends Error {
   constructor(readonly status: number, readonly kind: GeminiFailure) {
     super(`Gemini API ${status}`);
@@ -94,7 +96,7 @@ export async function extractGeminiFindings(
       if (attempt === 1 || signal.aborted) throw error;
     }
   }
-  throw new Error('Gemini returned no valid findings.');
+  throw new GeminiOutputError('Gemini returned no valid findings.');
 }
 
 /**
@@ -115,6 +117,7 @@ async function extractViaRelay(
   const endpoint = `${relayBaseUrl.replace(/\/+$/, '')}/chat/completions`;
   const body = JSON.stringify({
     model,
+    response_format: { type: 'json_object' },
     temperature: 0.1,
     // Keep the relay fast and the reply small enough to hold the capped
     // findings (≤12 quoted + ≤6 missing) without cutting off mid-JSON.
@@ -143,7 +146,7 @@ async function extractViaRelay(
       if (attempt === 1 || signal.aborted) throw error;
     }
   }
-  throw new Error('Gemini returned no valid findings.');
+  throw new GeminiOutputError('Gemini returned no valid findings.');
 }
 
 const SYSTEM_PROMPT = `You are the extraction stage of BriefReady, a grounded scoping filter. Rules:
@@ -169,15 +172,15 @@ function parseFindings(text: string): LlmFinding[] {
     data = JSON.parse(text);
   } catch {
     // Schema failures are retried once by the caller.
-    throw new Error('Gemini returned invalid JSON. Please try again.');
+    throw new GeminiOutputError('Gemini returned invalid JSON. Please try again.');
   }
   const arr = data && typeof data === 'object' ? (data as { findings?: unknown }).findings : null;
-  if (!Array.isArray(arr) || arr.length > 20) throw new Error('Gemini response is missing findings.');
+  if (!Array.isArray(arr) || arr.length > 20) throw new GeminiOutputError('Gemini response is missing findings.');
   const CATS = new Set(['Deliverables', 'Features', 'Constraints', 'DatesAndTimeline', 'Responsibilities']);
   const STATUS = new Set(['Confirmed', 'Unclear', 'Missing']);
   const out: LlmFinding[] = [];
   for (const row of arr as LlmFinding[]) {
-    if (!row || typeof row !== 'object') throw new Error('Invalid finding.');
+    if (!row || typeof row !== 'object') throw new GeminiOutputError('Invalid finding.');
     if (!CATS.has(row.category) || !STATUS.has(row.status) ||
         typeof row.risk_note !== 'string' || typeof row.exact_quote !== 'string' ||
         typeof row.clarification_question !== 'string' || typeof row.item_key !== 'string' ||
@@ -185,7 +188,7 @@ function parseFindings(text: string): LlmFinding[] {
         (row.status === 'Missing' && (!row.item_key || row.exact_quote !== '')) ||
         (row.status !== 'Missing' && !row.exact_quote.trim()) ||
         (row.status !== 'Confirmed' && !row.clarification_question.trim())) {
-      throw new Error('Gemini returned an invalid finding. Please try again.');
+      throw new GeminiOutputError('Gemini returned an invalid finding. Please try again.');
     }
     out.push({
       category: row.category,

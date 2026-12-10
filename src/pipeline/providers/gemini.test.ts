@@ -82,6 +82,7 @@ it('routes the same extraction through an OpenAI-compatible relay when GEMINI_RE
   expect(new Headers(init?.headers).get('x-goog-api-key')).toBeNull();
   const sent = JSON.parse(String(init?.body));
   expect(sent.model).toBe('legacy-test-model');
+  expect(sent.response_format).toEqual({ type: 'json_object' });
   expect(sent.messages).toEqual([
     { role: 'system', content: expect.stringContaining('grounded scoping filter') },
     { role: 'user', content: input },
@@ -177,4 +178,27 @@ it('reports quota and configuration errors without exposing upstream details', a
 it('shows a useful error when the CDN throttles requests before the function runs', async () => {
   vi.stubGlobal('fetch', vi.fn(async () => new Response('Too Many Requests', { status: 429 })));
   await expect(new GeminiProvider().extractFindings(input)).rejects.toThrow('too many requests');
+});
+
+
+it.each([
+  ['not JSON', 'Gemini returned invalid JSON. Please try again.'],
+  ['{"findings":[{}]}', 'Gemini returned an invalid finding. Please try again.'],
+])('diagnoses invalid relay output without logging its content: %s', async (content, reason) => {
+  vi.stubEnv('GEMINI_RELAY_BASE_URL', 'https://api.chatanywhere.org/v1');
+  const upstream = vi.fn().mockImplementation(async () => relayOutput(content));
+  vi.stubGlobal('fetch', upstream);
+  expect((await handler(request())).status).toBe(502);
+  expect(upstream).toHaveBeenCalledTimes(2);
+  expect(console.warn).toHaveBeenCalledWith('Gemini request failed or returned invalid findings', {
+    kind: 'output', reason,
+  });
+});
+
+it('does not log arbitrary transport error messages', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('private upstream details')));
+  expect((await handler(request())).status).toBe(502);
+  expect(console.warn).toHaveBeenCalledWith('Gemini request failed or returned invalid findings', {
+    kind: 'transport', reason: 'Request failed before valid findings were received.',
+  });
 });

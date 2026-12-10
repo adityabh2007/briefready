@@ -1,5 +1,5 @@
 import type { Config } from '@netlify/functions';
-import { extractGeminiFindings, GeminiHttpError } from '../lib/gemini';
+import { extractGeminiFindings, GeminiHttpError, GeminiOutputError } from '../lib/gemini';
 import { SourceBuffer } from '../../src/pipeline/sourceBuffer';
 
 const MAX_INPUT_LENGTH = 16_000;
@@ -89,7 +89,10 @@ export default async function handler(request: Request) {
           return json({ error: 'Gemini’s shared quota has been reached. Try again later or use a bundled sample.' }, 429);
       }
     } else {
-      console.warn('Gemini request failed or returned invalid findings');
+      console.warn('Gemini request failed or returned invalid findings', {
+        kind: error instanceof GeminiOutputError ? 'output' : 'transport',
+        reason: error instanceof GeminiOutputError ? error.message : 'Request failed before valid findings were received.',
+      });
     }
     return json({ error: 'Gemini could not analyze this message right now. Try again or use a bundled sample.' }, 502);
   }
