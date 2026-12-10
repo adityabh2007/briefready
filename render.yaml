@@ -17,6 +17,11 @@ services:
     envVars:
       - key: NODE_VERSION
         value: '22'
+      # Relay mode: the live Gemini path goes through the OpenAI-compatible
+      # chatanywhere relay instead of Google directly, so GEMINI_API_KEY below
+      # holds the relay's API key, not a Google project key.
+      - key: GEMINI_RELAY_BASE_URL
+        value: 'https://api.chatanywhere.org/v1'
     # Add your key in the Render dashboard (never commit it):
-    #   GEMINI_API_KEY  (required for the live "Free Gemini" path)
+    #   GEMINI_API_KEY  (the chatanywhere.org API key; required for live Gemini)
     #   GEMINI_MODEL    (optional; defaults to gemini-2.5-flash)
