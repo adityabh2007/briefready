@@ -284,6 +284,8 @@ function parseFindings(text: string): LlmFinding[] {
     for (const field of ['category', 'status', 'risk_note', 'exact_quote', 'clarification_question', 'item_key'] as const) {
       if (typeof row[field] !== 'string') invalid(`${field} must be a string, not null or omitted.`);
     }
+    const exactQuote = row.exact_quote as string;
+    const itemKey = row.item_key as string;
     const category = normalizeCategory(row.category);
     if (!['Deliverables','Features','Constraints','DatesAndTimeline','Responsibilities'].includes(category)) {
       invalid(`category must be one of Deliverables, Features, Constraints, DatesAndTimeline, Responsibilities (got: "${row.category}").`);
@@ -292,14 +294,14 @@ function parseFindings(text: string): LlmFinding[] {
     if (!['Confirmed','Unclear','Missing'].includes(status)) {
       invalid('status must be Confirmed, Unclear, or Missing.');
     }
-    const normalizedKey = row.item_key.trim() === '' ? '' : normalizeItemKey(row.item_key);
+    const normalizedKey = itemKey.trim() === '' ? '' : normalizeItemKey(itemKey);
     if (normalizedKey !== '' && !SCOPING_CHECKLIST.some(item => item.key === normalizedKey)) {
       invalid(`item_key must be a checklist key or empty string (got: "${row.item_key}").`);
     }
-    if (row.status === 'Missing' && (!normalizedKey || row.exact_quote.trim() !== '')) {
+    if (row.status === 'Missing' && (!normalizedKey || exactQuote.trim() !== '')) {
       invalid('Missing requires a checklist item_key and an empty exact_quote.');
     }
-    if (row.status !== 'Missing' && (typeof row.exact_quote !== 'string' || !row.exact_quote.trim())) {
+    if (row.status !== 'Missing' && !exactQuote.trim()) {
       invalid('Confirmed and Unclear require a nonempty exact_quote.');
     }
     if (row.status !== 'Confirmed' && (typeof row.clarification_question !== 'string' || !row.clarification_question.trim())) {
@@ -308,7 +310,7 @@ function parseFindings(text: string): LlmFinding[] {
     out.push({
       category,
       status,
-      exact_quote: typeof row.exact_quote === 'string' ? row.exact_quote : row.status === 'Missing' ? null : '',
+      exact_quote: exactQuote,
       risk_note: typeof row.risk_note === 'string' ? row.risk_note : '',
       clarification_question: typeof row.clarification_question === 'string' ? row.clarification_question : null,
       item_key: normalizedKey !== '' ? normalizedKey : null,

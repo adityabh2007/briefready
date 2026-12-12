@@ -14,38 +14,14 @@
 
 import type {
   AssembledBrief,
+  BriefField,
+  FindingProvider,
   VerifiedFinding,
 } from './types';
 import { assembleFindings } from './assembler';
 import { SourceBuffer } from './sourceBuffer';
-import { runGuardrail } from './guardrail';
-import { SCOPING_CHECKLIST, detectVagueTerms, type VaguenessHit } from './vagueness';
-import { runPipeline, type PipelineResult, type FindingProvider } from './index';
-
-// ── Types ──────────────────────────────────────────────────────────────
-
-export interface ThreadMessage {
-  id: string;
-  text: string;
-  timestamp: number;
-  result: PipelineResult;
-}
-
-export interface ReconciliationResult {
-  brief: AssembledBrief;
-  added: VerifiedFinding[];
-  resolved: VerifiedFinding[];
-  contradictions: { existing: VerifiedFinding; incoming: VerifiedFinding }[];
-  pendingQuestions: string[];
-}
-
-export interface ThreadState {
-  messages: ThreadMessage[];
-  unifiedBrief: AssembledBrief;
-  allFindings: VerifiedFinding[];
-}
-
-// ── Types ──────────────────────────────────────────────────────────────
+import type { VaguenessHit } from './vagueness';
+import { runPipeline, type PipelineResult } from './index';
 
 export interface ThreadMessage {
   id: string;
@@ -55,7 +31,7 @@ export interface ThreadMessage {
     source: string;
     sourceBuffer: SourceBuffer;
     vagueHits: VaguenessHit[];
-    report: { findings: VerifiedFinding[]; droppedCount: number; noContext: boolean };
+    report: PipelineResult['report'];
     brief: AssembledBrief;
     clientMessage: string;
   };
@@ -162,9 +138,8 @@ export function reconcileFindings(
     // All other cases: keep existing (incoming is weaker or same)
   }
 
-  // Build merged findings list: existing unmatched + all added
-  const unmatchedExisting = existingFindings.filter(f => !matchedIds.has(f.id));
-  const mergedFindings = [...unmatchedExisting, ...added];
+  // Keep matched findings so the reconciled brief retains their existing values.
+  const mergedFindings = [...existingFindings, ...added];
   const mergedBrief = assembleFindings(mergedFindings, existing.droppedCount);
 
   // Collect pending questions
@@ -187,7 +162,7 @@ export function reconcileFindings(
 }
 
 /** Find the brief field populated by a given finding. */
-function findFieldForFinding(brief: AssembledBrief, finding: VerifiedFinding): BriefSection['fields'][0] | undefined {
+function findFieldForFinding(brief: AssembledBrief, finding: VerifiedFinding): BriefField | undefined {
   for (const section of brief.sections) {
     const field = section.fields.find(f => f.quoteId === finding.id);
     if (field) return field;
@@ -227,11 +202,11 @@ export class ThreadSession {
   get allFindings(): readonly VerifiedFinding[] { return this._allFindings; }
 
   async addMessage(
-    provider: { extractFindings(rawInput: string): Promise<VerifiedFinding[]> },
+    provider: FindingProvider,
     text: string,
   ): Promise<ReconciliationResult> {
     // Run the pipeline on the new message alone
-    const result = runPipeline(provider, text);
+    const result = await runPipeline(provider, text);
     const message: ThreadMessage = {
       id: crypto.randomUUID(),
       text,
