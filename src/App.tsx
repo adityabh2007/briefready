@@ -77,7 +77,11 @@ export default function App() {
         <textarea
           id="intake"
           value={input}
-          onChange={(e) => setInput(e.target.value)}
+          onChange={(e) => {
+            const text = e.target.value;
+            setInput(text);
+            setProvider(FIXTURES.some((f) => f.input.replace(/\s+/g, ' ').trim() === text.replace(/\s+/g, ' ').trim()) ? 'mock' : 'llm');
+          }}
           rows={5}
           placeholder='e.g. "Hi! Can you build me a modern looking website quickly? It should be simple and I need it ASAP."'
           className="w-full resize-y rounded-xl border border-slate-200 p-3 text-sm outline-none focus:ring-2 focus:ring-emerald-300"
@@ -134,12 +138,12 @@ export default function App() {
           </button>
         </div>
         <p className="mt-2 text-[11px] text-slate-600">
-          BriefReady keeps no database. LLM mode sends your message to the configured AI provider, subject to its data policies.
+          BriefReady keeps no database. API mode sends your message to the configured AI provider, subject to its data policies.
           English-first analysis; review all findings before sharing.
         </p>
       </div>
 
-      <p className="mt-3 text-xs text-slate-600">{input.trim() ? input.trim().split(/\s+/).length : 0} words · Up to 1,500 words · {provider === 'mock' ? 'Choose a sample to explore. Use LLM for your own messages.' : 'No API key needed.'}</p>
+      <p className="mt-3 text-xs text-slate-600">{input.trim() ? input.trim().split(/\s+/).length : 0} words · Up to 1,500 words · {provider === 'mock' ? 'Choose a sample to explore.' : 'Custom messages use the API.'}</p>
       {!result && !busy && <div className="my-8 grid gap-4 sm:grid-cols-3">{['01 · Inspect the evidence', '02 · Resolve the unknowns', '03 · Send better questions'].map((label) => <div key={label} className="rounded-xl border border-slate-200 bg-white/70 p-5 text-sm font-medium text-slate-600">{label}</div>)}</div>}
       {error && (
         <div role="status" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-800">
