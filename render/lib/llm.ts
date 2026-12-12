@@ -173,8 +173,97 @@ Return JSON of the form {"findings": [...]} matching the provided schema.`;
 // extraction rules carry the output shape inline instead. parseFindings
 // validates the result identically for both paths.
 const RELAY_SYSTEM_PROMPT = `${SYSTEM_PROMPT}
-Emit a single JSON object, no prose, with this exact shape:
-{"findings":[{"category":"<one of Deliverables|Features|Constraints|DatesAndTimeline|Responsibilities>","status":"<Confirmed|Unclear|Missing>","exact_quote":"<verbatim span, empty when Missing>","risk_note":"<one line>","clarification_question":"<string, empty when Confirmed>","item_key":"<checklist key, empty string otherwise>"}]}`;
+
+VALID CATEGORY VALUES (use exactly one, case-sensitive):
+  "Deliverables" | "Features" | "Constraints" | "DatesAndTimeline" | "Responsibilities"
+
+VALID ITEM_KEY VALUES (for Missing findings only, otherwise use empty string ""):
+  "page_count" | "content_owner" | "host_provider" | "deadline"
+  | "acceptance_criteria" | "budget" | "revision_rounds" | "success_metric"
+
+Return ONLY: {"findings":[...]} — no explanation, no markdown fences.`;
+
+// Normalise near-miss category strings the model sometimes returns
+// (e.g. "dates and timeline", "date & timeline", "DateAndTimeline").
+const CATEGORY_ALIASES: Record<string, LlmFinding['category']> = {
+  deliverables: 'Deliverables',
+  features: 'Features',
+  constraints: 'Constraints',
+  'dates and timeline': 'DatesAndTimeline',
+  'date and timeline': 'DatesAndTimeline',
+  'dates & timeline': 'DatesAndTimeline',
+  'date & timeline': 'DatesAndTimeline',
+  datesandtimeline: 'DatesAndTimeline',
+  dateandtimeline: 'DatesAndTimeline',
+  datestimeline: 'DatesAndTimeline',
+  'dates timeline': 'DatesAndTimeline',
+  'date timeline': 'DatesAndTimeline',
+  dates: 'DatesAndTimeline',
+  timeline: 'DatesAndTimeline',
+  responsibilities: 'Responsibilities',
+  responsabilities: 'Responsibilities',
+  responsiblities: 'Responsibilities',
+};
+
+// Normalise near-miss item_key strings.
+const ITEM_KEY_ALIASES: Record<string, string> = {
+  pagecount: 'page_count',
+  'page count': 'page_count',
+  pages: 'page_count',
+  num_pages: 'page_count',
+  numberofpages: 'page_count',
+  contentowner: 'content_owner',
+  'content owner': 'content_owner',
+  content: 'content_owner',
+  hostprovider: 'host_provider',
+  'host provider': 'host_provider',
+  hosting: 'host_provider',
+  host: 'host_provider',
+  platform: 'host_provider',
+  deadline: 'deadline',
+  duedate: 'deadline',
+  'due date': 'deadline',
+  deliverydate: 'deadline',
+  'delivery date': 'deadline',
+  date: 'deadline',
+  acceptancecriteria: 'acceptance_criteria',
+  'acceptance criteria': 'acceptance_criteria',
+  acceptance: 'acceptance_criteria',
+  criteria: 'acceptance_criteria',
+  done: 'acceptance_criteria',
+  budget: 'budget',
+  price: 'budget',
+  cost: 'budget',
+  commercialterms: 'budget',
+  'commercial terms': 'budget',
+  revisionrounds: 'revision_rounds',
+  'revision rounds': 'revision_rounds',
+  revisions: 'revision_rounds',
+  revision: 'revision_rounds',
+  successmetric: 'success_metric',
+  'success metric': 'success_metric',
+  kpi: 'success_metric',
+  metrics: 'success_metric',
+  goal: 'success_metric',
+};
+
+function normalizeCategory(raw: string): LlmFinding['category'] {
+  const key = raw.toLowerCase().replace(/[&\s]+/g, '').replace(/[^a-z]/g, '');
+  // Try compacted form first (e.g. "datesandtimeline")
+  if (CATEGORY_ALIASES[key]) return CATEGORY_ALIASES[key];
+  // Try whitespace-separated form
+  const spaced = raw.toLowerCase().trim();
+  if (CATEGORY_ALIASES[spaced]) return CATEGORY_ALIASES[spaced];
+  return raw as LlmFinding['category'];
+}
+
+function normalizeItemKey(raw: string): string {
+  const compact = raw.toLowerCase().replace(/[_\s]+/g, '').replace(/[^a-z]/g, '');
+  if (ITEM_KEY_ALIASES[compact]) return ITEM_KEY_ALIASES[compact];
+  const spaced = raw.toLowerCase().trim().replace(/_+/g, ' ');
+  if (ITEM_KEY_ALIASES[spaced]) return ITEM_KEY_ALIASES[spaced];
+  return raw;
+}
 
 function parseFindings(text: string): LlmFinding[] {
   let data: unknown;
@@ -186,8 +275,6 @@ function parseFindings(text: string): LlmFinding[] {
   }
   const arr = data && typeof data === 'object' ? (data as { findings?: unknown }).findings : null;
   if (!Array.isArray(arr) || arr.length > 20) throw new LlmOutputError('LLM response is missing findings.');
-  const CATS = new Set(['Deliverables', 'Features', 'Constraints', 'DatesAndTimeline', 'Responsibilities']);
-  const STATUS = new Set(['Confirmed', 'Unclear', 'Missing']);
   const out: LlmFinding[] = [];
   for (const [index, row] of (arr as LlmFinding[]).entries()) {
     const invalid = (rule: string): never => {
@@ -197,12 +284,19 @@ function parseFindings(text: string): LlmFinding[] {
     for (const field of ['category', 'status', 'risk_note', 'exact_quote', 'clarification_question', 'item_key'] as const) {
       if (typeof row[field] !== 'string') invalid(`${field} must be a string, not null or omitted.`);
     }
-    if (!CATS.has(row.category)) invalid('category must be a supported category.');
-    if (!STATUS.has(row.status)) invalid('status must be Confirmed, Unclear, or Missing.');
-    if (row.item_key !== '' && !SCOPING_CHECKLIST.some(item => item.key === row.item_key)) {
-      invalid('item_key must be a checklist key or an empty string.');
+    const category = normalizeCategory(row.category);
+    if (!['Deliverables','Features','Constraints','DatesAndTimeline','Responsibilities'].includes(category)) {
+      invalid(`category must be one of Deliverables, Features, Constraints, DatesAndTimeline, Responsibilities (got: "${row.category}").`);
     }
-    if (row.status === 'Missing' && (!row.item_key || row.exact_quote !== '')) {
+    const status = row.status as LlmFinding['status'];
+    if (!['Confirmed','Unclear','Missing'].includes(status)) {
+      invalid('status must be Confirmed, Unclear, or Missing.');
+    }
+    const normalizedKey = row.item_key.trim() === '' ? '' : normalizeItemKey(row.item_key);
+    if (normalizedKey !== '' && !SCOPING_CHECKLIST.some(item => item.key === normalizedKey)) {
+      invalid(`item_key must be a checklist key or empty string (got: "${row.item_key}").`);
+    }
+    if (row.status === 'Missing' && (!normalizedKey || row.exact_quote.trim() !== '')) {
       invalid('Missing requires a checklist item_key and an empty exact_quote.');
     }
     if (row.status !== 'Missing' && (typeof row.exact_quote !== 'string' || !row.exact_quote.trim())) {
@@ -212,12 +306,12 @@ function parseFindings(text: string): LlmFinding[] {
       invalid('Unclear and Missing require a nonempty clarification_question.');
     }
     out.push({
-      category: row.category,
-      status: row.status,
+      category,
+      status,
       exact_quote: typeof row.exact_quote === 'string' ? row.exact_quote : row.status === 'Missing' ? null : '',
       risk_note: typeof row.risk_note === 'string' ? row.risk_note : '',
       clarification_question: typeof row.clarification_question === 'string' ? row.clarification_question : null,
-      item_key: typeof row.item_key === 'string' && row.item_key !== '' ? row.item_key : null,
+      item_key: normalizedKey !== '' ? normalizedKey : null,
     });
   }
   return out;

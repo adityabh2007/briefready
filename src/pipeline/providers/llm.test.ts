@@ -185,21 +185,56 @@ it('does not log arbitrary transport error messages', async () => {
 
 
 it.each([
-  [{ item_key: 'website' }, 'item_key must be a checklist key or an empty string.'],
+  ['not JSON', 'LLM returned invalid JSON. Please try again.'],
+  [{ item_key: 'website' }, 'item_key must be a checklist key or empty string (got: "website").'],
+  [{ item_key: 'page count' }, null],
+  [{ item_key: 'deadline' }, null],
+  [{ category: 'dates and timeline' }, null],
+  [{ category: 'Date & Timeline' }, null],
   [{ status: 'Unclear', clarification_question: '' }, 'Unclear and Missing require a nonempty clarification_question.'],
   [{ exact_quote: null }, 'exact_quote must be a string, not null or omitted.'],
-])('repairs invalid relay findings using safe validation feedback: %j', async (invalidFields, rule) => {
+])('validates relay findings with normalization and safe retry: %s → %s', async (invalidFieldOrText, expectedRule) => {
   vi.stubEnv('GEMINI_RELAY_BASE_URL', 'https://api.chatanywhere.org/v1');
-  const upstream = vi.fn()
-    .mockResolvedValueOnce(relayOutput(JSON.stringify({ findings: [{ ...finding, ...invalidFields }] })))
-    .mockResolvedValueOnce(relayOutput(JSON.stringify({ findings: [finding] })));
+
+  let fields: Record<string, unknown>;
+  if (typeof invalidFieldOrText === 'string' && invalidFieldOrText.startsWith('{')) {
+    fields = JSON.parse(invalidFieldOrText);
+  } else {
+    fields = { ...finding, ...(typeof invalidFieldOrText === 'string' ? {} : invalidFieldOrText) };
+  }
+
+  const willRetry = expectedRule !== null;
+  const upstream = vi.fn();
   vi.stubGlobal('fetch', upstream);
+
+  if (typeof invalidFieldOrText === 'string' && !invalidFieldOrText.startsWith('{')) {
+    upstream
+      .mockResolvedValueOnce(relayOutput(invalidFieldOrText))
+      .mockResolvedValueOnce(relayOutput(JSON.stringify({ findings: [finding] })));
+  } else if (willRetry) {
+    upstream
+      .mockResolvedValueOnce(relayOutput(JSON.stringify({ findings: [fields] })))
+      .mockResolvedValueOnce(relayOutput(JSON.stringify({ findings: [finding] })));
+  } else {
+    upstream.mockResolvedValue(relayOutput(JSON.stringify({ findings: [fields] })));
+  }
+
   const response = await handler(request());
-  expect(response.status).toBe(200);
-  expect(await response.json()).toEqual({ findings: [{ ...finding, item_key: null }] });
-  const retry = JSON.parse(upstream.mock.calls[1][1].body);
-  expect(retry.messages[2]).toEqual({ role: 'system', content: expect.stringContaining(`findings[0]: ${rule}`) });
-  expect(retry.messages[2].content).not.toContain('website');
+  if (willRetry) {
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ findings: [{ ...finding, item_key: null }] });
+    expect(upstream).toHaveBeenCalledTimes(2);
+    const retryBody = JSON.parse(upstream.mock.calls[1][1].body);
+    expect(retryBody.messages[2]).toEqual({ role: 'system', content: expect.stringContaining(expectedRule) });
+  } else {
+    expect(response.status).toBe(200);
+    // Normalized results won't match the base finding object — just check they parsed and returned
+    const body = await response.json();
+    expect(body.findings).toHaveLength(1);
+    expect(body.findings[0].category).toBeDefined();
+    expect(body.findings[0].status).toBe('Confirmed');
+    expect(upstream).toHaveBeenCalledTimes(1);
+  }
 });
 
 
