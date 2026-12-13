@@ -62,7 +62,7 @@ export function assembleFindings(findings: VerifiedFinding[], droppedCount: numb
   return { sections, questions, droppedCount };
 }
 
-function toField(f: VerifiedFinding): BriefField {
+export function toField(f: VerifiedFinding): BriefField {
   switch (f.status) {
     case 'Confirmed':
       return {
@@ -71,6 +71,7 @@ function toField(f: VerifiedFinding): BriefField {
         value: f.exact_quote ?? '',
         status: 'confirmed',
         quoteId: f.span ? f.id : null,
+        item_key: f.item_key ?? null,
       };
     case 'Unclear':
       return {
@@ -79,6 +80,7 @@ function toField(f: VerifiedFinding): BriefField {
         value: '',
         status: 'unclear',
         quoteId: f.span ? f.id : null,
+        item_key: f.item_key ?? null,
         question: f.clarification_question ?? undefined,
       };
     case 'Missing':
@@ -88,6 +90,7 @@ function toField(f: VerifiedFinding): BriefField {
         value: '',
         status: 'to_be_confirmed',
         quoteId: null,
+        item_key: f.item_key ?? null,
         question: f.clarification_question ?? undefined,
       };
   }

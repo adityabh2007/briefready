@@ -51,10 +51,10 @@ describe('runPipeline (end-to-end, offline)', () => {
             },
           ]),
       },
-      FIXTURES[0].input,
+      'Please provide a quote for your design services for a personal project.',
     );
     expect(res.report.droppedCount).toBe(1);
     expect(res.report.findings.every(f => f.status === 'Missing')).toBe(true);
-    expect(res.brief.questions).toHaveLength(8);
+    expect(res.brief.questions.length).toBeGreaterThanOrEqual(8);
   });
 });

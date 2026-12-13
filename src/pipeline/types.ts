@@ -56,6 +56,8 @@ export interface BriefField {
   status: BriefFieldStatus;
   /** Which verified finding filled this field (null for defaults). */
   quoteId: number | null;
+  /** Checklist item key this field represents, when it is a fixed checklist slot. */
+  item_key: string | null;
   question?: string;
 }
 

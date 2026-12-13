@@ -14,27 +14,69 @@
 
 import type {
   AssembledBrief,
-  BriefField,
-  FindingProvider,
+  BriefSection,
   VerifiedFinding,
+  FindingProvider,
 } from './types';
-import { assembleFindings } from './assembler';
+import { assembleFindings, renderClientMessage, toField } from './assembler';
 import { SourceBuffer } from './sourceBuffer';
-import type { VaguenessHit } from './vagueness';
-import { runPipeline, type PipelineResult } from './index';
+import { runGuardrail } from './guardrail';
+import { resolveDomain, type VaguenessHit } from './vagueness';
+
+// ── PipelineResult type (defined locally to avoid circular import on ./index) ──
+
+export interface PipelineResult {
+  source: string;
+  sourceBuffer: SourceBuffer;
+  vagueHits: VaguenessHit[];
+  report: { findings: VerifiedFinding[]; droppedCount: number; noContext: boolean };
+  brief: AssembledBrief;
+  clientMessage: string;
+  /** Detected project domain. */
+  domain: string;
+}
+
+/** Run the full pipeline inline (avoids importing from ./index which re-exports this module). */
+async function runPipelineForThread(provider: FindingProvider, text: string): Promise<PipelineResult> {
+  const { checklist: domainChecklist, lexicon: domainLexicon } = resolveDomain(text);
+  const sourceBuffer = new SourceBuffer(text, domainLexicon);
+  sourceBuffer.validateInput();
+  const rawFindings = sourceBuffer.hasContext() ? await provider.extractFindings(text) : [];
+  const report = runGuardrail(sourceBuffer, rawFindings, domainChecklist);
+
+  if (!report.noContext) {
+    for (const item of domainChecklist) {
+      if (report.findings.some(f => f.item_key === item.key)) continue;
+      report.findings.push({
+        id: report.findings.length, category: item.category, status: 'Missing',
+        exact_quote: null, span: null, item_key: item.key,
+        risk_note: item.label + ': not verified; please confirm',
+        clarification_question: item.question,
+      });
+    }
+  }
+
+  const brief = assembleFindings(report.findings, report.droppedCount);
+  const vagueHits = sourceBuffer.vagueHits();
+
+  return {
+    source: text,
+    sourceBuffer,
+    vagueHits,
+    report,
+    brief,
+    clientMessage: report.noContext ? '' : renderClientMessage(brief),
+    domain: 'generic',
+  };
+}
+
+// ── Types ──────────────────────────────────────────────────────────────
 
 export interface ThreadMessage {
   id: string;
   text: string;
   timestamp: number;
-  result: {
-    source: string;
-    sourceBuffer: SourceBuffer;
-    vagueHits: VaguenessHit[];
-    report: PipelineResult['report'];
-    brief: AssembledBrief;
-    clientMessage: string;
-  };
+  result: PipelineResult;
 }
 
 export interface ReconciliationResult {
@@ -67,7 +109,7 @@ function findMatch(
     if (byKey) return byKey;
   }
 
-  // Priority 2: category + quote overlap
+  // Priority 2: category + quote overlap for free-form findings.
   if (incoming.exact_quote) {
     const sameCategory = existingFindings.filter(f => f.category === incoming.category);
     for (const existing of sameCategory) {
@@ -75,6 +117,16 @@ function findMatch(
         return existing;
       }
     }
+  }
+
+  // Priority 3: same category, both confirmed → contradiction candidate.
+  // Two confirmed findings in one category that don't quote-overlap still
+  // represent conflicting scope, so match them to surface the contradiction.
+  if (incoming.status === 'Confirmed') {
+    const byCategory = existingFindings.find(
+      (f) => f.category === incoming.category && f.status === 'Confirmed',
+    );
+    if (byCategory) return byCategory;
   }
 
   return null;
@@ -138,22 +190,29 @@ export function reconcileFindings(
     // All other cases: keep existing (incoming is weaker or same)
   }
 
-  // Keep matched findings so the reconciled brief retains their existing values.
-  const mergedFindings = [...existingFindings, ...added];
-  const mergedBrief = assembleFindings(mergedFindings, existing.droppedCount);
+  // Merge newly added findings into the existing brief as new fields.
+  for (const finding of added) {
+    const section = existing.sections.find((s) => s.category === finding.category);
+    if (section) {
+      section.fields.push(toField(finding));
+    }
+  }
 
-  // Collect pending questions
+  // Collect pending questions from the (in-place mutated) existing brief.
   const pendingQuestions: string[] = [];
-  for (const section of mergedBrief.sections) {
+  for (const section of existing.sections) {
     for (const field of section.fields) {
-      if (field.status === 'to_be_confirmed' || field.status === 'unclear') {
-        if (field.question) pendingQuestions.push(field.question);
+      if (
+        (field.status === 'to_be_confirmed' || field.status === 'unclear') &&
+        field.question
+      ) {
+        pendingQuestions.push(field.question);
       }
     }
   }
 
   return {
-    brief: mergedBrief,
+    brief: existing,
     added,
     resolved,
     contradictions,
@@ -162,20 +221,39 @@ export function reconcileFindings(
 }
 
 /** Find the brief field populated by a given finding. */
-function findFieldForFinding(brief: AssembledBrief, finding: VerifiedFinding): BriefField | undefined {
+function findFieldForFinding(brief: AssembledBrief, finding: VerifiedFinding): BriefSection['fields'][0] | undefined {
   for (const section of brief.sections) {
-    const field = section.fields.find(f => f.quoteId === finding.id);
+    const field = section.fields.find(
+      (f) =>
+        f.quoteId === finding.id ||
+        (finding.item_key && f.item_key === finding.item_key),
+    );
     if (field) return field;
   }
   return undefined;
 }
 
-/** Check if two quotes overlap or one contains the other. */
+/** Check if two quotes are meaningfully the same topic. */
 function quotesOverlap(a: string, b: string): boolean {
   const normA = a.toLowerCase().replace(/\s+/g, ' ').trim();
   const normB = b.toLowerCase().replace(/\s+/g, ' ').trim();
   if (normA === normB) return true;
-  return normA.includes(normB) || normB.includes(normA);
+  if (normA.includes(normB) || normB.includes(normA)) return true;
+  // Fall back to shared content words so near-paraphrases still match:
+  // "a blog section" vs "blog section with comments" share "blog section".
+  const shared = [...contentWords(normA)].filter((w) => contentWords(normB).has(w));
+  return shared.length >= 1;
+}
+
+/** Content words of a quote (stopwords stripped) for fuzzy overlap matching. */
+function contentWords(text: string): Set<string> {
+  const stopwords = new Set([
+    'a', 'an', 'the', 'and', 'or', 'but', 'is', 'are', 'was', 'were', 'be',
+    'it', 'its', 'to', 'of', 'in', 'for', 'with', 'on', 'at', 'by', 'from',
+    'this', 'that', 'i', 'you', 'we', 'they', 'my', 'your', 'our', 'as',
+    'so', 'can', 'will', 'just', 'need', 'want',
+  ]);
+  return new Set(text.split(/\s+/).filter((w) => w.length > 0 && !stopwords.has(w)));
 }
 
 // ── Thread session management ──────────────────────────────────────────
@@ -193,7 +271,7 @@ export class ThreadSession {
       timestamp: Date.now(),
       result,
     }];
-    this._allFindings = [...result.report.findings];
+    this._allFindings = [...(result.report?.findings ?? [])];
     this._unifiedBrief = result.brief;
   }
 
@@ -201,12 +279,16 @@ export class ThreadSession {
   get brief(): AssembledBrief { return this._unifiedBrief; }
   get allFindings(): readonly VerifiedFinding[] { return this._allFindings; }
 
+  /**
+   * Add a new client message, run the pipeline on it, reconcile against the
+   * accumulated brief, and return the reconciliation result.
+   */
   async addMessage(
     provider: FindingProvider,
     text: string,
   ): Promise<ReconciliationResult> {
-    // Run the pipeline on the new message alone
-    const result = await runPipeline(provider, text);
+    const result = await runPipelineForThread(provider, text);
+
     const message: ThreadMessage = {
       id: crypto.randomUUID(),
       text,

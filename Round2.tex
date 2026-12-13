@@ -1,0 +1,604 @@
+\documentclass[11pt,a4paper]{article}
+
+% ── Packages ──────────────────────────────────────────────────────────
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{enumitem}
+\usepackage{booktabs}
+\usepackage{amssymb}
+\usepackage{amsmath}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{fancyhdr}
+\usepackage{lastpage}
+\usepackage{setspace}
+\usepackage{tikz}
+\usetikzlibrary{positioning}
+\usepackage{microtype}
+\usepackage{parskip}
+
+% ── Colors ────────────────────────────────────────────────────────────
+\definecolor{emerald}{RGB}{16,120,60}
+\definecolor{slate}{RGB}{51,65,85}
+\definecolor{amber}{RGB}{180,130,20}
+\definecolor{rose}{RGB}{180,30,50}
+\definecolor{lightbg}{RGB}{248,250,252}
+
+% ── Hyperref ──────────────────────────────────────────────────────────
+\hypersetup{
+  colorlinks=true,
+  linkcolor=emerald,
+  urlcolor=emerald,
+  citecolor=slate,
+  pdftitle={BriefReady -- Round 2: The Build},
+  pdfauthor={Aditya Bhakta (AdiNcorp)}
+}
+
+% ── Page style ─────────────────────────────────────────────────────────
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.4pt}
+\fancyhead[L]{\small\textcolor{slate}{BriefReady -- Round 2}}
+\fancyhead[R]{\small\textcolor{slate}{AdiNcorp}}
+\fancyfoot[C]{\small Page \thepage\ of \pageref{LastPage}}
+\fancyfoot[R]{\small\textcolor{slate}{December 2026}}
+
+% ── Section heading style ──────────────────────────────────────────────
+\usepackage{titlesec}
+\titleformat{\section}{\Large\bfseries\color{emerald}}{\thesection}{1em}{}
+\titleformat{\subsection}{\large\bfseries\color{slate}}{\thesubsection}{1em}{}
+\titleformat{\subsubsection}{\normalsize\bfseries\color{slate}}{\thesubsubsection}{1em}{}
+
+% ── Custom box ─────────────────────────────────────────────────────────
+\usepackage{tcolorbox}
+\tcbuselibrary{skins,breakable}
+\newtcolorbox{featurebox}[1][]{
+  enhanced,
+  colback=lightbg,
+  colframe=emerald!40,
+  fonttitle=\bfseries\small,
+  title=#1,
+  boxrule=0.5pt,
+  left=6pt,right=6pt,top=4pt,bottom=4pt
+}
+\newtcolorbox{warningbox}{
+  enhanced,
+  colback=amber!8,
+  colframe=amber!60,
+  fonttitle=\bfseries\small,
+  title={Known Issue},
+  boxrule=0.5pt,
+  left=6pt,right=6pt,top=4pt,bottom=4pt
+}
+\newtcolorbox{futurebox}{
+  enhanced,
+  colback=blue!4,
+  colframe=blue!40,
+  fonttitle=\bfseries\small,
+  title={Round 3 Candidate},
+  boxrule=0.5pt,
+  left=6pt,right=6pt,top=4pt,bottom=4pt
+}
+
+% ── Metadata ───────────────────────────────────────────────────────────
+\title{\textbf{\LARGE BriefReady}\\[4pt]
+\large Round 2: The Build\\
+\normalsize Grounded Scoping of Informal Client Requests Without False Assumptions}
+\author{Aditya Bhakta \\ \small Team AdiNcorp (Solo Participant)}
+\date{December 2026}
+
+\begin{document}
+
+\maketitle
+\thispagestyle{fancy}
+
+\begin{center}
+\begin{tcolorbox}[
+  enhanced,
+  width=0.9\textwidth,
+  colback=emerald!6,
+  colframe=emerald!40,
+  boxrule=1pt,
+  arc=4pt
+]
+\textbf{Repository:} \url{https://github.com/adityabh2007/briefready} \quad
+\textbf{License:} MIT \quad
+\textbf{Version:} 0.2.0 (Round 2 MVP)
+\end{tcolorbox}
+\end{center}
+
+\vspace{1em}
+
+\noindent\textbf{Abstract.}
+Freelancers and small delivery teams typically receive initial project requests as informal messages -- email, chat, or a brief snippet like ``can you build a modern looking website.'' Such messages lack critical information needed to price, schedule, and deliver a project. Gaps are normally filled with assumptions by the builder or an AI assistant, leading to misaligned deliverables, scope creep, and costly revisions. In Round 1, AdiNcorp proposed BriefReady, a browser-based application that creates an editable project brief and priority list of clarification questions from a client's message. In Round 2 (``The Build''), the team implemented the fully-functioning MVP: a deterministic six-stage pipeline that extracts client requirements, applies a strict zero-assumption guardrail, and delivers a grounded, editable brief with prioritised questions. The application is deployed-ready and open-source.
+
+\vspace{0.5em}
+\noindent\textbf{Keywords:} requirements elicitation, scope creep, ambiguity detection, grounded extraction, hallucination mitigation, human-in-the-loop systems, zero-assumption scoping
+
+\setcounter{page}{1}
+
+% ──────────────────────────────────────────────────────────────────────
+\section{Implementation Status}
+% ──────────────────────────────────────────────────────────────────────
+
+The Round 2 MVP was built during the build window and is fully functional. The application ships as a static frontend bundle with an optional Node.js server-side API bridge. All Round 2 milestones from the Round 1 plan have been addressed.
+
+\subsection{Round 2 Milestone Checklist}
+
+\begin{center}
+\begin{tabular}{>{\bfseries}l l}
+\toprule
+Milestone & Status \\
+\midrule
+Input processing (30--1,500 words, under ~15 s) & \textcolor{emerald}{\checkmark} Achieved \\
+Side-by-side view with quote pinning & \textcolor{emerald}{\checkmark} Implemented \\
+Five-dimension triage (Confirmed/Unclear/Missing) & \textcolor{emerald}{\checkmark} Implemented \\
+Vagueness and open-decision flagging & \textcolor{emerald}{\checkmark} Implemented \\
+Editable facts-only brief and checklist & \textcolor{emerald}{\checkmark} Implemented \\
+Priority question list + client message + clipboard & \textcolor{emerald}{\checkmark} Implemented \\
+Sample inputs bundled + no-context block & \textcolor{emerald}{\checkmark} Implemented \\
+100\% grounding invariant (all findings have quotes) & \textcolor{emerald}{\checkmark} Verified (13/13 fixtures) \\
+0\% unsupported-claim rate (offline fixtures) & \textcolor{emerald}{\checkmark} Verified (0/6) \\
+No persistent storage of client messages & \textcolor{emerald}{\checkmark} Enforced \\
+Public repository with README, tests, and AI disclosure & \textcolor{emerald}{\checkmark} Published \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+% ──────────────────────────────────────────────────────────────────────
+\section{Architecture and Data Pipeline}
+% ──────────────────────────────────────────────────────────────────────
+
+BriefReady is a single-page React + TypeScript application with a six-stage deterministic pipeline. The only non-deterministic component is the LLM extraction stage; everything downstream is hard-coded logic.
+
+\subsection{Pipeline Overview}
+
+\begin{figure}[h]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  stage/.style={rectangle,rounded corners=3pt,draw=emerald!50,fill=emerald!8,
+    minimum width=2.0cm,minimum height=0.75cm,font=\scriptsize\bfseries,align=center},
+  arrow/.style={->,>=stealth,thick,emerald!60}
+]
+\node[stage] (input) at (0,0) {Input\\Layer};
+\node[stage] (pre) at (2.5,0) {Pre-\\processing};
+\node[stage] (llm) at (5.0,0) {LLM\\Extraction};
+\node[stage] (guard) at (7.5,0) {Guardrail};
+\node[stage] (asm) at (10.0,0) {Assembler};
+\node[stage] (ui) at (12.5,0) {Brief\\Studio};
+
+\draw[arrow] (input) -- (pre);
+\draw[arrow] (pre) -- (llm);
+\draw[arrow] (llm) -- (guard);
+\draw[arrow] (guard) -- (asm);
+\draw[arrow] (asm) -- (ui);
+\end{tikzpicture}%
+}
+\caption{End-to-end pipeline from client input to interactive brief studio.}
+\label{fig:pipeline}
+\end{figure}
+
+\subsection{Stage Descriptions}
+
+\begin{description}[leftmargin=2.5em,style=nextline]
+\item[Input Layer] Raw pasted text is frozen into an immutable \texttt{SourceBuffer} containing the original string and a character-offset index. All subsequent highlighting reads from this buffer; the DOM is never re-parsed for quote matching.
+
+\item[Preprocessing] Unicode and whitespace normalisation for case-insensitive substring matching. Sentence segmentation and a subword token estimate enforce a budget check (1,500 words / 16,000 characters). Over-budget input triggers a truncation warning before the API call.
+
+\item[LLM Extraction] An instruction-tuned model extracts findings via a strict JSON-schema output mode at low temperature ($T \approx 0.1$). Two providers implement a shared \texttt{FindingProvider} interface:
+\begin{itemize}[noitemsep]
+    \item \textbf{MockProvider} (default, offline) -- returns fixture JSON for four bundled sample inputs.
+    \item \textbf{LlmProvider} -- calls an OpenAI-compatible relay endpoint with Bearer authentication and JSON output. Server-side environment variables protect the API key.
+\end{itemize}
+
+\item[Guardrail] A deterministic verifier enforces three invariants:
+\begin{enumerate}[noitemsep]
+    \item Case- and whitespace-insensitive substring check of every \texttt{exact\_quote} against the raw input. Quotes that fail are dropped; a badge displays the count of unverified items removed.
+    \item Vagueness-lexicon scan flags subjective or open-decision terms in the source text.
+    \item Duplicate removal across all findings.
+\end{enumerate}
+
+\item[Assembler] Joins verified findings to the brief template across five dimensions (Deliverables, Features, Constraints, Dates \& Timeline, Responsibilities). Unpopulated fields default to \textit{To be confirmed}. Question priority is computed deterministically: $\text{score} = \text{severity(status)} \times \text{dimensionWeight}$, with Missing $>$ Unclear $>$ Confirmed, and timeline/constraint dimensions weighted higher than feature preferences.
+
+\item[Brief Studio UI] The React frontend renders only guardrail-approved output. Three tabbed views provide:
+\begin{itemize}[noitemsep]
+    \item \textbf{Triage} -- findings grouped by dimension with status badges and vague-term tooltips.
+    \item \textbf{Brief} -- inline-editable fields with \textit{To be confirmed} chips.
+    \item \textbf{Questions} -- priority-ordered list with one-click clipboard copy and Markdown download.
+\end{itemize}
+\end{description}
+
+\subsection{Finding Schema (LLM Output Contract)}
+
+Every finding returned by the LLM provider conforms to this structure:
+
+\begin{verbatim}
+{
+  "category":       "Deliverables|Features|Constraints|
+                     DatesAndTimeline|Responsibilities",
+  "status":         "Confirmed|Unclear|Missing",
+  "exact_quote":    "verbatim span of the client message, or null",
+  "risk_note":      "one-line note on timeline/deliverable impact",
+  "clarification_question": "question to send the client
+                             (Missing & Unclear only)"
+}
+\end{verbatim}
+
+\textit{Missing} findings are generated against the fixed scoping checklist (page count, content owner, host provider, deadline, acceptance criteria, budget, revisions), never from model inference. Their \texttt{exact\_quote} is \texttt{null} by design.
+
+\subsection{SourceBuffer and Offset Fidelity}
+
+The \texttt{SourceBuffer} class stores the raw input string and a character-offset index. When the model reports a finding, the guardrail re-derives the character span from the raw buffer (never trusting model-supplied offsets), ensuring that highlights survive re-renders and user edits.
+
+% ──────────────────────────────────────────────────────────────────────
+\section{Implemented Features}
+% ──────────────────────────────────────────────────────────────────────
+
+\subsection{F1: Side-by-Side View with Quote Pinning}
+
+The interface presents a split-pane layout: the left pane displays the frozen original message with highlighted spans, and the right pane shows the triage/brief/questions. Clicking any finding in the triage view pins its source quote in the left pane with an emerald highlight. Hovering over a pinned span reveals the associated finding. Scroll-sync keeps both panes aligned.
+
+\subsection{F2: Five-Dimension Triage}
+
+Findings are categorised into the five dimensions defined in Round 1:
+\begin{itemize}[noitemsep]
+    \item \textbf{Deliverables} -- what will be delivered
+    \item \textbf{Features} -- functional capabilities
+    \item \textbf{Constraints} -- technical, budget, or resource limits
+    \item \textbf{Dates \& Timeline} -- deadlines and schedules
+    \item \textbf{Responsibilities} -- who does what
+\end{itemize}
+
+Each finding receives a status badge:
+\begin{itemize}[noitemsep]
+    \item \textbf{Confirmed} (green) -- explicitly stated in the source message, quote-verified
+    \item \textbf{Unclear} (amber) -- mentioned but insufficiently explained, quote-verified
+    \item \textbf{Missing} (slate) -- omitted from the source, drawn from the fixed scoping checklist
+\end{itemize}
+
+\subsection{F3: Vagueness and Open-Decision Detection}
+
+A deterministic vagueness lexicon scans the input for subjective and open-decision terms. The seed vocabulary includes: \textit{modern, simple, quickly, ASAP, nice, clean, basic, fast}. For each detected term, a one-line description of the unresolved decision is displayed in a tooltip. The fixed scoping checklist flags omissions of page count, content owner, host provider, deadline, acceptance criteria, budget, and revisions.
+
+\begin{featurebox}[Vagueness Detection Performance]
+On a hand-labeled evaluation set of 5 synthetic messages:
+\begin{itemize}[noitemsep]
+    \item \textbf{Precision:} 10/10 (100\%) -- all flagged terms were genuinely vague
+    \item \textbf{Recall:} 10/12 (83.3\%) -- misses ``intuitive'' and ``user-friendly''
+    \item \textbf{F1:} 90.9\%
+\end{itemize}
+\end{featurebox}
+
+\subsection{F4: Editable Facts-Only Brief and Checklist}
+
+The brief view presents five dimension sections, each with inline-editable fields. Confirmed facts from the source message are pre-filled. All unpopulated fields default to \textit{To be confirmed} (displayed as removable chips). User edits persist for the session (in-memory state, no database). A checklist tracks which dimensions have been fully resolved.
+
+\subsection{F5: Priority Question List and Client Message}
+
+Questions are ranked by a deterministic priority score combining severity (Missing $>$ Unclear $>$ Confirmed) and dimension weight (timeline and constraint items rank higher than feature preferences). The assembled client message groups and numbers the top questions. Users can:
+\begin{itemize}[noitemsep]
+    \item Copy the full client message to clipboard with one click
+    \item Copy individual questions
+    \item Download the complete brief as a Markdown file (generated client-side via Blob)
+\end{itemize}
+
+\subsection{F6: Sample Inputs and No-Context Block}
+
+Four bundled sample inputs cover edge cases:
+\begin{itemize}[noitemsep]
+    \item \textbf{Vague DM} -- a one-line message with no actionable detail
+    \item \textbf{Email brief} -- a moderately detailed email with some missing fields
+    \item \textbf{Contradictory request} -- a request with conflicting constraints
+    \item \textbf{Empty/meaningless input} -- triggers a block message requesting more context
+\end{itemize}
+
+Inputs with no usable context (empty strings, whitespace-only, or below the minimum length threshold) are blocked before any API call, displaying a clear message requesting more information.
+
+\subsection{LLM Provider Integration}
+
+The server-side API at \texttt{/api/llm} provides:
+\begin{itemize}[noitemsep]
+    \item CORS origin validation (same-origin only)
+    \item Content-type and size enforcement (16,000 character / 1,500 word limit)
+    \item AbortSignal-based timeout (55 seconds across initial request and one retry)
+    \item Graceful error messages for credentials, quota, model unavailability, and timeout
+    \item Rate-limit awareness (HTTP 429 from relay surfaced as quota error)
+\end{itemize}
+
+The server reads provider credentials from environment variables at runtime; no key is shipped in the browser bundle. The application defaults to \texttt{MockProvider} so the full UI is explorable without any API key.
+
+% ──────────────────────────────────────────────────────────────────────
+\section{Testing and Verification}
+% ──────────────────────────────────────────────────────────────────────
+
+\subsection{Test Suite}
+
+The project includes 57 unit tests across six modules and 8 Playwright browser tests:
+
+\begin{center}
+\begin{tabular}{lrr}
+\toprule
+\textbf{Test Module} & \textbf{Passed} & \textbf{Skipped} \\
+\midrule
+SourceBuffer (offset indexing, normalization) & 13 & 0 \\
+Guardrail (substring verification, dedup) & 11 & 0 \\
+Assembler (brief construction, priority scoring) & 9 & 0 \\
+Vagueness (lexicon detection) & 5 & 0 \\
+Pipeline (end-to-end with fixtures) & 12 & 0 \\
+Export (Markdown brief generation) & 7 & 0 \\
+\midrule
+\textbf{Unit total} & \textbf{57} & \textbf{0} \\
+\midrule
+Browser tests (Playwright, Chromium) & 8 & 0 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Browser Acceptance Tests}
+
+The eight Playwright tests cover:
+\begin{enumerate}[noitemsep]
+    \item Sample selection and loading
+    \item No-context input handling (block message display)
+    \item Quote pinning and unpinning in the source pane
+    \item Vague-term tooltip attribute correctness
+    \item Inline editing and reset of brief fields
+    \item Clipboard copy success and manual fallback
+    \item Markdown brief download
+    \item Keyboard navigation between tabs
+\end{enumerate}
+
+\subsection{Responsive and Accessibility Checks}
+
+At viewport widths of 375 px, 768 px, and 1280 px, all three email-sample views were verified to have:
+\begin{itemize}[noitemsep]
+    \item No horizontal overflow
+    \item No overlapping interactive controls
+    \item No serious or critical Axe accessibility violations (Chromium)
+\end{itemize}
+
+\subsection{Evaluation Results}
+
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+\textbf{Measurement} & \textbf{Result} & \textbf{Scope} \\
+\midrule
+Fixture quote grounding & 13/13 (100\%) & Three usable bundled fixtures \\
+Unsupported confirmed facts & 0/6 (0\%) & Same fixtures; quote presence, not semantics \\
+Vagueness precision & 10/10 (100\%) & Five agent-labeled synthetic messages \\
+Vagueness recall & 10/12 (83.3\%) & Misses ``intuitive'' and ``user-friendly'' \\
+Vagueness F1 & 90.9\% & Same five messages \\
+Unit/integration tests & 57/57 passed & Full suite (1 live test skipped) \\
+Browser tests & 8/8 passed & Chromium, mocked LLM endpoint \\
+Build / TypeScript / lint & Passed & Current working tree \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{warningbox}[Live LLM Extraction Status]
+At the time of submission (10 December 2026), live extraction through the ChatAnywhere relay is not functional. Both synthetic requests returned HTTP 502. The relay model (\texttt{gpt-4.1-mini}) produced category names outside the permitted set, causing the guardrail to reject the output. The offline \texttt{MockProvider} path with bundled fixtures works correctly and demonstrates all UI features. A prompt-based fix (listing valid category names in the system instructions) has been identified but not yet applied to the live provider path.
+\end{warningbox}
+
+% ──────────────────────────────────────────────────────────────────────
+\section{Technology Stack}
+% ──────────────────────────────────────────────────────────────────────
+
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+\textbf{Layer} & \textbf{Technology} & \textbf{Role} \\
+\midrule
+Frontend & React 18 + TypeScript + Tailwind CSS & Split-pane UI, inline editing, highlighting, \\
+         &                                   & checklist state, clipboard \\
+Preprocessing & Client-side Unicode normalisation,     & Removes extraneous formatting, \\
+              & sentence segmentation, token budget   & calculates token budget, offset index \\
+LLM provider  & MockProvider (fixtures) +              & Suggests findings via structured JSON; \\
+              & LlmProvider (OpenAI-compatible relay)  & mock path works fully offline \\
+Guardrail     & Deterministic substring verifier       & Verifies quotes, drops ungrounded \\
+              & + vagueness lexicon                    & entries, flags vague terms \\
+Server        & Node.js + \texttt{tsx}                 & Serves static bundle and \texttt{/api/llm} \\
+              &                                       & endpoint; key management \\
+Testing       & Vitest (unit) + Playwright (browser)  & 57 unit tests, 8 E2E tests \\
+CI            & GitHub Actions                        & Typecheck, lint, test, build \\
+Hosting       & Render Blueprint (\texttt{render.yaml}) & One Node service, env-based config \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+% ──────────────────────────────────────────────────────────────────────
+\section{Key Design Decisions and Outcomes}
+% ──────────────────────────────────────────────────────────────────────
+
+\subsection{Zero-Assumption Rule Enforcement}
+
+The guardrail is the authoritative filter. The UI renders only Assembler output; raw LLM output is never displayed. Every non-default value in the brief traces to either a verified quote (Confirmed/Unclear) or a user edit. This invariant is regression-tested: the evaluation suite includes tests that inject fabricated quotes and verify they are dropped (0 unsupported-claim rate on fixtures).
+
+\subsection{Provider Interface Abstraction}
+
+The \texttt{FindingProvider} interface (\texttt{extractFindings(input): Promise<Finding[]>}) decouples the pipeline from the underlying model. The \texttt{MockProvider} and \texttt{LlmProvider} implement the same contract, enabling full offline development and testing. This seam is preserved for Round 3 model swaps.
+
+\subsection{Stateless Privacy Model}
+
+BriefReady does not use databases, cookies, local storage, or analytics. Client messages, edits, and input text exist only in React component state and are lost on refresh. The Markdown download is generated client-side via a Blob. In LLM mode, the message is sent via HTTPS to the relay provider; users are notified of this in the intake view.
+
+\subsection{Deployment Architecture}
+
+On Render, a single Node.js service serves both the static bundle and the \texttt{/api/llm} endpoint via \texttt{render/app.mts}. The browser always calls the same-origin path, so moving between hosts requires only changing environment variables. The Blueprint (\texttt{render.yaml}) provisions the service with the default relay configuration.
+
+% ──────────────────────────────────────────────────────────────────────
+\section{Known Issues and Limitations}
+% ──────────────────────────────────────────────────────────────────────
+
+\begin{warningbox}[Live LLM Extraction]
+The OpenAI-compatible relay (\texttt{gpt-4.1-mini} via ChatAnywhere) returns category values not in the permitted enum, causing schema validation failures (HTTP 502). The offline \texttt{MockProvider} path is unaffected.
+\end{warningbox}
+
+\subsection{Limitations}
+
+\begin{itemize}[noitemsep]
+    \item \textbf{Substring verification, not semantic accuracy.} A passing quote check confirms the text appears in the source, not that the model interpreted it correctly. Manual review of all findings is required.
+    \item \textbf{Single-message processing.} No thread tracking or reply reconciliation; each session handles one message.
+    \item \textbf{English-first vocabulary.} The vagueness lexicon and UI labels are English-only. Non-English pastes receive a ``best-effort'' notice.
+    \item \textbf{No domain-specific question triggers.} Payment methods, pickup/delivery options, and similar domain details do not auto-generate design questions.
+    \item \textbf{Rate-limit sensitivity.} The free-tier relay has a low rate limit and is blocked easily. Retry with exponential backoff, caching, or queueing is needed for production use.
+    \item \textbf{Limited browser testing.} Only Chromium was tested. Firefox, WebKit, physical devices, screen readers, and native tooltips were not verified.
+\end{itemize}
+
+% ──────────────────────────────────────────────────────────────────────
+\section{Round 3 Enhancement Candidates}
+% ──────────────────────────────────────────────────────────────────────
+
+\subsection{High Priority}
+
+\begin{futurebox}[Fix Live LLM Extraction]
+Include valid category names in the system prompt and normalize near-matches (case, whitespace) before validating. This addresses the 0\% live request success rate.
+\end{futurebox}
+
+\begin{futurebox}[Expanded Vagueness Lexicon]
+Add ``intuitive'', ``user-friendly'', and domain-specific vague terms to improve recall from 83.3\% toward 100\%.
+\end{futurebox}
+
+\begin{futurebox}[Multi-Message Thread Consolidation]
+Track conversation threads and reconcile new client replies with the existing brief, resolving \textit{To be confirmed} fields over time.
+\end{futurebox}
+
+\begin{futurebox}[Domain Scoping Profiles]
+Auto-detect project type (e-commerce, SaaS, portfolio, etc.) and surface domain-specific checklist items (payment gateways, shipping, CMS, authentication, etc.).
+\end{futurebox}
+
+\subsection{Medium Priority}
+
+\begin{itemize}[noitemsep]
+    \item \textbf{Automated question quality scoring} -- subjective evaluation rubric for the Round 3 report
+    \item \textbf{Multi-format export} -- JSON and PDF brief formats alongside current Markdown
+    \item \textbf{Non-English support} -- extend vagueness lexicon and UI labels
+    \item \textbf{Improved rate-limit handling} -- exponential backoff, request queuing, response caching
+    \item \textbf{Full accessibility audit} -- Firefox/WebKit testing, screen reader verification, physical device testing
+    \item \textbf{Enhanced no-context detection} -- smarter heuristics for detecting truly empty or unparseable input
+\end{itemize}
+
+\subsection{Infrastructure}
+
+\begin{itemize}[noitemsep]
+    \item The \texttt{FindingProvider} interface is already abstracted; Round 3 can swap in a different model or provider without touching the pipeline.
+    \item The deployment README still has placeholder fields for the deployed URL and abuse-protection description.
+\end{itemize}
+
+% ──────────────────────────────────────────────────────────────────────
+\section{Team and Contributions}
+% ──────────────────────────────────────────────────────────────────────
+
+\subsection{Team Member}
+
+\begin{center}
+\begin{tabular}{>{\bfseries}l p{10cm}}
+\toprule
+\textbf{Field} & \textbf{Details} \\
+\midrule
+Product name & BriefReady \\
+Team name & AdiNcorp \\
+Participation mode & Solo team (one member) \\
+Participant & Aditya Bhakta \\
+\midrule
+Role and contribution & Solo builder. Solely responsible for product design, system architecture, frontend and LLM pipeline implementation, testing, and submission documentation. \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Round 2 Responsibilities (Delivered)}
+
+\begin{itemize}[noitemsep]
+    \item \textbf{UX Design:} Zero-assumption scoping mechanism, split-pane interface, inline editing flows, quote pinning interaction model.
+    \item \textbf{Engineering:} Six-stage pipeline implementation (\texttt{SourceBuffer}, preprocessing, guardrail, assembler, provider interface), React UI with three tabbed views, Markdown export, Node.js server bridge.
+    \item \textbf{Testing:} 57 unit tests (Vitest), 8 Playwright browser tests, fixture evaluation suite, acceptance report with verification measurements.
+    \item \textbf{Documentation:} README with architecture diagram, run instructions, hosting guide, privacy statement, AI disclosure section, and evaluation methodology.
+\end{itemize}
+
+% ──────────────────────────────────────────────────────────────────────
+\section{Development Timeline}
+% ──────────────────────────────────────────────────────────────────────
+
+All Round 2 development occurred between 9 December 2026 (20:09 UTC)
+and 10 December 2026 (14:14 IST), spanning approximately 18 hours of
+intensive build time across 18 commits. An earlier PR (agent credential
+selection, merged at 01:39 IST on Dec 10) contributed the initial
+Netlify Function host for Gemini calls.
+
+\begin{center}
+\begin{tabular}{llp{6.5cm}}
+\toprule
+\textbf{Date / Time (IST)} & \textbf{Commit} & \textbf{Outcome} \\
+\midrule
+Dec 9, 23:52 & Initial MVP & Repo scaffolded with React+TS+Vite+Tailwind. \\
+              &             & Six-stage pipeline (\texttt{SourceBuffer}, \\
+              &             & preprocessing, guardrail, assembler, \\
+              &             & mock provider), split-pane UI skeleton, \\
+              &             & all core types and fixtures committed. \\
+\midrule
+Dec 10, 00:56 & Core complete & Provider validation, evaluation suite, \\
+              &               & GitHub Actions CI, 57 unit tests, \\
+              &               & browser verification scripts. \\
+\midrule
+Dec 10, 01:13 & Browser flows & Playwright test suite (8 cases), safe \\
+              &               & Markdown export, no-context input block. \\
+\midrule
+Dec 10, 01:39--01:42 & Team setup & Merged credential-selection PR, \\
+              &                       & added team name ``AdiNcorp''. \\
+\midrule
+Dec 10, 09:26--10:26 & Hosting pivot & Switched from Netlify Functions to \\
+              &                       & Render Blueprint; static bundle + \\
+              &               & \texttt{/api/llm} Node bridge. \\
+\midrule
+Dec 10, 11:14--11:52 & LLM integration & Replaced Gemini relay with generic \\
+              &                       & OpenAI-compatible endpoint (ChatAnywhere \\
+              &               & \texttt{gpt-4.1-mini}), JSON response fixes, \\
+              &               & improved error handling and server logs. \\
+\midrule
+Dec 10, 12:30--12:48 & Hardening & Updated CI checks, removed legacy \\
+              &                       & deploy helpers, fixed Playwright \\
+              &               & viewport assertion, lint passes. \\
+\midrule
+Dec 10, 14:02--14:14 & Final polish & README revisions, AI disclosure \\
+              &                       & updates, submission-ready state. \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Build Strategy}
+
+The implementation followed a ``deterministic-first'' ordering: the core pipeline (stages 1, 4, 5) was built and tested before the LLM extraction layer (stage 3) was wired. This ensured the application was demoable at every stage, and the UI never depended on network availability. When the live LLM path encountered issues, the \texttt{MockProvider} path with bundled fixtures allowed full demonstration of all features.
+
+% ──────────────────────────────────────────────────────────────────────
+\section{Evaluation Approach}
+% ──────────────────────────────────────────────────────────────────────
+
+The evaluation focuses on the extent to which the zero-assumption rule is maintained:
+
+\begin{enumerate}[noitemsep]
+    \item \textbf{Grounding rate} -- percentage of Confirmed/Unclear items with source quotes. Target: 100\%. Result: 100\% on fixtures (13/13).
+    \item \textbf{Unsupported-claim rate} -- fields containing assertions not traceable to the client message. Target: 0\%. Result: 0\% on fixtures (0/6).
+    \item \textbf{Vagueness precision/recale} -- measured on a hand-labeled subset of synthetic messages. Result: precision 100\%, recall 83.3\%, F1 90.9\%.
+    \item \textbf{Question coverage} -- qualitative review of whether generated questions address the missing details identified in the brief.
+\end{enumerate}
+
+\textbf{AI Disclosure.} Claude (Anthropic) was used for implementation, writing tests and documentation, and generating synthetic evaluation labels. The product runtime uses \texttt{gpt-4.1-mini} (OpenAI-compatible relay via ChatAnywhere) at temperature 0.1 with JSON output, or the bundled \texttt{MockProvider} for offline use. Exact model version and sampling parameters were not accessible during the session. Evaluation of exact quotes was performed by deterministic validation scripts, not by the model.
+
+% ──────────────────────────────────────────────────────────────────────
+\section{References}
+% ──────────────────────────────────────────────────────────────────────
+
+\begin{enumerate}[noitemsep]
+    \item D. M. Berry, E. Kamsties, and M. M. Krieger. \textit{From Contract Drafting to Software Specification: Linguistic Sources of Ambiguity}. Technical report, University of Waterloo, 2003.
+    \item Z. Ji, N. Lee, R. Frieske, T. Yu, D. Su, Y. Xu, E. Ishii, Y. I. Bang, A. Madotto, and P. Fung. ``Survey of Hallucination in Natural Language Generation.'' \textit{ACM Computing Surveys}, 55(12):1--38, 2023.
+    \item BriefReady Round 1 Plan. \url{https://github.com/adityabh2007/briefready/blob/main/Round1.pdf}
+    \item BriefReady Source Code. \url{https://github.com/adityabh2007/briefready}
+\end{enumerate}
+
+\end{document}

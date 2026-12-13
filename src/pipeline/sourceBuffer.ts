@@ -1,4 +1,4 @@
-import { detectVagueTerms } from './vagueness';
+import { detectVagueTerms, type VagueTerm } from './vagueness';
 
 /** Immutable raw text plus Unicode-normalised matching offsets. */
 export class SourceBuffer {
@@ -6,9 +6,11 @@ export class SourceBuffer {
   private norm = '';
   private starts: number[] = [];
   private ends: number[] = [];
+  private _domainLexicon: VagueTerm[] | null = null;
 
-  constructor(raw: string) {
+  constructor(raw: string, domainLexicon?: VagueTerm[]) {
     this.raw = raw;
+    this._domainLexicon = domainLexicon ?? null;
     for (const match of raw.matchAll(/\P{M}\p{M}*|\p{M}+/gu)) {
       const start = match.index!;
       for (const ch of match[0].normalize('NFKC').toLowerCase()) {
@@ -26,7 +28,6 @@ export class SourceBuffer {
   wordCount(): number { return this.raw.trim().split(/\s+/u).filter(Boolean).length; }
 
   estimateTokens(): number {
-    // shortcut: conservative estimate, use the provider tokenizer for exact accounting.
     return Math.ceil(Math.max(this.wordCount() / 0.75, this.raw.length / 3)) + 64;
   }
 
@@ -61,7 +62,8 @@ export class SourceBuffer {
   rawSpan(span: [number, number]): string { return this.raw.slice(...span); }
 
   vagueHits() {
-    return detectVagueTerms(this.norm, this.starts, this.raw.length).map(hit => {
+    const lexicon = this._domainLexicon ?? undefined;
+    return detectVagueTerms(this.norm, this.starts, this.raw.length, lexicon).map(hit => {
       const start = this.starts.indexOf(hit.span[0]);
       return { ...hit, span: [hit.span[0], this.ends[start + hit.term.length - 1]] as [number, number] };
     });

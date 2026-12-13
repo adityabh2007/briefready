@@ -15,17 +15,17 @@ import type {
   GuardrailReport,
   ProviderOptions,
 } from './types';
-import { SCOPING_CHECKLIST } from './vagueness';
+import { resolveDomain } from './vagueness';
 import { SourceBuffer } from './sourceBuffer';
 import type { VaguenessHit } from './vagueness';
 
-export { assembleFindings, rankQuestions, renderClientMessage } from './assembler';
+export { assembleFindings, renderClientMessage, rankQuestions } from './assembler';
 export { runGuardrail } from './guardrail';
 export { MockProvider, FIXTURES } from './providers/fixture';
 export type { Fixture } from './providers/fixture';
 export { LlmProvider } from './providers/llm';
 export { SourceBuffer } from './sourceBuffer';
-export { VAGUE_LEXICON, SCOPING_CHECKLIST, detectVagueTerms } from './vagueness';
+export { VAGUE_LEXICON, SCOPING_CHECKLIST, detectVagueTerms, resolveDomain, getDomainName, getDomainChecklist, getDomainLexicon } from './vagueness';
 export type { VaguenessHit } from './vagueness';
 export type {
   AssembledBrief,
@@ -54,6 +54,8 @@ export interface PipelineResult {
   brief: AssembledBrief;
   /** Pre-rendered client message (copy-to-clipboard). */
   clientMessage: string;
+  /** Domain detected from the input text. */
+  domain: string;
 }
 
 export async function runPipeline(
@@ -61,8 +63,11 @@ export async function runPipeline(
   rawInput: string,
   opts?: ProviderOptions,
 ): Promise<PipelineResult> {
+  // Resolve domain profile before running the pipeline.
+  const { domain, checklist: domainChecklist, lexicon: domainLexicon } = resolveDomain(rawInput);
+
   // 1–2. Input layer + preprocessing: freeze the buffer, warn on truncation.
-  const sourceBuffer = new SourceBuffer(rawInput);
+  const sourceBuffer = new SourceBuffer(rawInput, domainLexicon);
   sourceBuffer.validateInput();
   if ([...rawInput].some(char => char.charCodeAt(0) > 127)) opts?.onWarning?.('English-first analysis: review non-English text carefully.');
   const budgetWarning = sourceBuffer.tokenBudgetWarning();
@@ -72,10 +77,10 @@ export async function runPipeline(
   const rawFindings = sourceBuffer.hasContext() ? await provider.extractFindings(rawInput, opts) : [];
 
   // 4. Guardrail: drop unsupported / unverifiable entries.
-  const report = runGuardrail(sourceBuffer, rawFindings);
+  const report = runGuardrail(sourceBuffer, rawFindings, domainChecklist);
 
   if (!report.noContext) {
-    for (const item of SCOPING_CHECKLIST) {
+    for (const item of domainChecklist) {
       if (report.findings.some(f => f.item_key === item.key)) continue;
       report.findings.push({
         id: report.findings.length, category: item.category, status: 'Missing',
@@ -98,6 +103,7 @@ export async function runPipeline(
     report,
     brief,
     clientMessage: report.noContext ? '' : renderClientMessage(brief),
+    domain,
   };
 }
 

@@ -126,10 +126,10 @@ export const FIXTURES: Fixture[] = [
       {
         category: 'Constraints',
         status: 'Confirmed',
-        exact_quote: 'We are using Netlify',
+        exact_quote: "We're using Netlify",
         risk_note: 'Hosting platform is fixed: Netlify.',
         clarification_question: null,
-        item_key: null,
+        item_key: 'host_provider',
       },
       {
         category: 'Constraints',

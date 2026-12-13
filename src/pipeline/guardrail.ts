@@ -1,4 +1,4 @@
-import type { LlmFinding, VerifiedFinding, GuardrailReport } from './types';
+import type { Category, LlmFinding, VerifiedFinding, GuardrailReport } from './types';
 import { SCOPING_CHECKLIST, VAGUE_LEXICON } from './vagueness';
 import { SourceBuffer } from './sourceBuffer';
 
@@ -9,14 +9,17 @@ import { SourceBuffer } from './sourceBuffer';
  * shown. Rules:
  *  - Confirmed/Unclear findings must carry a verbatim quote that re-locates in
  *    the source buffer (case/whitespace-insensitive). Unverifiable quotes are
- *    DROPPED, never repaired — a repaired quote could still be a wrong
- *    classification, and the zero-assumption rule forbids presenting it.
+ *    DROPPED, never repaired.
  *  - Missing findings are checklist items: their quote is forced to null by
  *    design, so they always survive (the checklist, not the model, defines them).
  *  - Confirmed quotes containing detected vague terms become Unclear.
  *  - Duplicate (category, quote) pairs keep only the first occurrence.
  */
-export function runGuardrail(buffer: SourceBuffer, raw: LlmFinding[]): GuardrailReport {
+export function runGuardrail(
+  buffer: SourceBuffer,
+  raw: LlmFinding[],
+  checklist?: import('./vagueness').ScopingChecklistItem[],
+): GuardrailReport {
   if (!buffer.hasContext()) {
     return { findings: [], droppedCount: 0, noContext: true };
   }
@@ -30,11 +33,13 @@ export function runGuardrail(buffer: SourceBuffer, raw: LlmFinding[]): Guardrail
     kept.push({ ...f, exact_quote, span, id: kept.length });
   };
 
+  const effectiveChecklist = checklist ?? SCOPING_CHECKLIST;
+
   for (let f of raw) {
     if (f.status === 'Missing') {
-      const item = SCOPING_CHECKLIST.find((item) => item.key === f.item_key);
+      const item = effectiveChecklist.find((item) => item.key === f.item_key);
       if (!item) { dropped += 1; continue; }
-      f = { ...f, category: item.category, risk_note: item.label + ': to be confirmed', clarification_question: item.question };
+      f = { ...f, category: item.category as Category, risk_note: item.label + ': to be confirmed', clarification_question: item.question };
       const key = `missing:${f.item_key ?? 'unkeyed'}`;
       if (seen.has(key)) {
         dropped += 1;
