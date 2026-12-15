@@ -21,12 +21,14 @@ import type { VaguenessHit } from './vagueness';
 
 export { assembleFindings, renderClientMessage, rankQuestions } from './assembler';
 export { runGuardrail } from './guardrail';
-export { MockProvider, FIXTURES } from './providers/fixture';
-export type { Fixture } from './providers/fixture';
+export { MockProvider, FIXTURES, repliesForInput } from './providers/fixture';
+export type { Fixture, FixtureReply } from './providers/fixture';
 export { LlmProvider } from './providers/llm';
 export { SourceBuffer } from './sourceBuffer';
 export { VAGUE_LEXICON, SCOPING_CHECKLIST, detectVagueTerms, resolveDomain, getDomainName, getDomainChecklist, getDomainLexicon } from './vagueness';
-export type { VaguenessHit } from './vagueness';
+export type { VaguenessHit, DomainId } from './vagueness';
+export { ThreadSession, reconcileFindings } from './thread';
+export type { ReconciliationResult, ThreadMessage } from './thread';
 export type {
   AssembledBrief,
   BriefField,

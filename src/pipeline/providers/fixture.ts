@@ -6,11 +6,20 @@
  */
 import type { FindingProvider, LlmFinding, ProviderOptions } from '../types';
 
+/** A canned client reply to one of a fixture's open questions. */
+export interface FixtureReply {
+  label: string;
+  input: string;
+  findings: LlmFinding[];
+}
+
 export interface Fixture {
   id: string;
   label: string;
   input: string;
   findings: LlmFinding[];
+  /** Bundled follow-up replies (thread demo, works offline). */
+  replies?: FixtureReply[];
 }
 
 export const FIXTURES: Fixture[] = [
@@ -156,6 +165,34 @@ export const FIXTURES: Fixture[] = [
         item_key: 'revision_rounds',
       },
     ],
+    // Bundled follow-up: an offline-safe client reply that the thread feature
+    // can consolidate. It confirms the soft budget (resolving "around $2,000")
+    // and adds a new feature request (a blog with comments).
+    replies: [
+      {
+        label: 'Firm budget + add blog',
+        input:
+          'To be clear: $2,000 is a firm ceiling, so please hold scope to it. Also, please add a blog with comments.',
+        findings: [
+          {
+            category: 'Constraints',
+            status: 'Confirmed',
+            exact_quote: '$2,000 is a firm ceiling',
+            risk_note: 'Budget is now a firm ceiling; scope is capped at $2,000.',
+            clarification_question: null,
+            item_key: 'budget',
+          },
+          {
+            category: 'Features',
+            status: 'Unclear',
+            exact_quote: 'add a blog with comments',
+            risk_note: 'New feature added in a follow-up: blog with comment support — scope unclear.',
+            clarification_question: 'How many blog posts at launch, and who writes and moderates the comments?',
+            item_key: null,
+          },
+        ],
+      },
+    ],
   },
   {
     id: 'contradictory',
@@ -205,14 +242,34 @@ export const FIXTURES: Fixture[] = [
   },
 ];
 
+/** Normalise for comparison: collapse whitespace. */
+function normText(s: string): string {
+  return s.replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * Bundled replies that a given client message supports (for the offline thread
+ * demo). Empty for fixtures without replies.
+ */
+export function repliesForInput(rawInput: string): FixtureReply[] {
+  const norm = normText(rawInput);
+  const fixture = FIXTURES.find((f) => normText(f.input) === norm);
+  return fixture?.replies ?? [];
+}
+
 export class MockProvider implements FindingProvider {
   readonly name = 'MockProvider (fixtures, offline)';
 
   extractFindings(rawInput: string, _opts?: ProviderOptions): Promise<LlmFinding[]> {
-    const norm = rawInput.replace(/\s+/g, ' ').trim();
-    const match = FIXTURES.find((f) => f.input.replace(/\s+/g, ' ').trim() === norm);
-    // Fixture inputs are the demo path; unmatched inputs return the honest
-    // "no context" result rather than invented findings.
+    const norm = normText(rawInput);
+    // A fixture's first message OR one of its bundled replies is a known input.
+    const match = FIXTURES.find((f) => {
+      if (normText(f.input) === norm) return true;
+      return (f.replies ?? []).some((r) => normText(r.input) === norm);
+    });
+    // Known demo inputs return their canned findings. Anything else is honest:
+    // in Sample mode there's no model, so arbitrary text can't be analysed —
+    // the UI offers LLM for that.
     if (!match) throw new Error('Sample demo supports bundled examples only. Select LLM to analyse your own message.');
     return Promise.resolve(match.findings);
   }

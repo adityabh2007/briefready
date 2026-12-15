@@ -5,9 +5,13 @@ import {
   MockProvider,
   noContextMessage,
   runPipeline,
+  renderClientMessage,
+  getDomainName,
+  repliesForInput,
+  ThreadSession,
 } from '@/pipeline';
 import type { FindingProvider } from '@/pipeline/types';
-import type { PipelineResult } from '@/pipeline';
+import type { PipelineResult, ReconciliationResult, DomainId } from '@/pipeline';
 import { SegmentedSource } from '@/components/SegmentedSource';
 import type { VerifiedFinding, BriefField, AssembledBrief } from '@/pipeline/types';
 import type { VaguenessHit } from '@/pipeline/vagueness';
@@ -25,21 +29,43 @@ export default function App() {
   const [view, setView] = useState<View>('analyze');
   const [copiedId, setCopiedId] = useState<number | 'all' | null>(null);
   const [resolved, setResolved] = useState<Record<number, { value: string; confirm: boolean }>>({});
+  // Thread state: accumulates findings across the initial message and any
+  // client follow-ups. The displayed brief is the session's unified brief.
+  const [session, setSession] = useState<ThreadSession | null>(null);
+  const [followUpInput, setFollowUpInput] = useState('');
+  const [followUpBusy, setFollowUpBusy] = useState(false);
+  const [lastRecon, setLastRecon] = useState<ReconciliationResult | null>(null);
 
   const activeSpan = useMemo<[number, number] | null>(() => {
     if (pinned === null || !result) return null;
     return result.report.findings.find((f) => f.id === pinned)?.span ?? null;
   }, [pinned, result]);
 
+  // Progress is computed from the brief currently on screen (which, after a
+  // follow-up, is the session's unified brief) plus the user's own inline
+  // confirmations in this view.
   const stats = useMemo(() => {
     if (!result) return { total: 0, confirmed: 0, open: 0, questions: 0, vague: 0 };
-    const findings = result.report.findings;
-    const confirmed = findings.filter((f) => f.status === 'Confirmed').length;
-    const open = findings.filter((f) => f.status === 'Unclear' || f.status === 'Missing').length;
-    return { total: findings.length, confirmed, open, questions: result.brief.questions.length, vague: result.vagueHits.length };
-  }, [result]);
+    const fields = result.brief.sections.flatMap((s) => s.fields);
+    const pipelineConfirmed = fields.filter((f) => f.status === 'confirmed').length;
+    const userConfirmed = Object.values(resolved).filter((r) => r.confirm).length;
+    const confirmed = pipelineConfirmed + userConfirmed;
+    return { total: fields.length, confirmed, open: fields.length - confirmed, questions: result.brief.questions.length, vague: result.vagueHits.length };
+  }, [result, resolved]);
 
-  const progressPct = stats.total > 0 ? Math.round((stats.confirmed / stats.total) * 100) : 0;
+  const progressPct = stats.total > 0 ? Math.min(100, Math.round((stats.confirmed / stats.total) * 100)) : 0;
+
+  function makeProvider(mode = provider): FindingProvider {
+    return mode === 'llm' ? new LlmProvider() : new MockProvider();
+  }
+
+  // Bundled follow-up replies available in offline Sample mode, tied to the
+  // thread's first message so the demo keeps working after a consolidation.
+  const bundledReplies = useMemo(() => {
+    if (provider !== 'mock') return [];
+    const firstText = session?.messages[0]?.text;
+    return firstText ? repliesForInput(firstText) : [];
+  }, [provider, session]);
 
   async function run(text: string, mode = provider) {
     setBusy(true);
@@ -47,16 +73,40 @@ export default function App() {
     setPinned(null);
     setResult(null);
     setResolved({});
+    setSession(null);
+    setLastRecon(null);
+    setFollowUpInput('');
     setView('analyze');
     try {
-      const p: FindingProvider = mode === 'llm' ? new LlmProvider() : new MockProvider();
-      const res = await runPipeline(p, text, { onWarning: (m) => setError(m) });
+      const res = await runPipeline(makeProvider(mode), text, { onWarning: (m) => setError(m) });
       setResult(res);
+      setSession(new ThreadSession(res));
       if (res.report.noContext) setError(noContextMessage());
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
+    }
+  }
+
+  /** Feed a client reply into the thread and show the consolidated brief. */
+  async function addFollowUp(text: string) {
+    if (!session || followUpBusy || !text.trim()) return;
+    setFollowUpBusy(true);
+    setError(null);
+    try {
+      const recon = await session.addMessage(makeProvider(), text);
+      const last = session.messages[session.messages.length - 1];
+      const unifiedBrief = session.brief;
+      setResult({ ...last.result, brief: unifiedBrief, clientMessage: renderClientMessage(unifiedBrief) });
+      setLastRecon(recon);
+      setResolved({});
+      setPinned(null);
+      setFollowUpInput('');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setFollowUpBusy(false);
     }
   }
 
@@ -79,9 +129,21 @@ export default function App() {
           <div className="flex items-center gap-3">
             <h1 className="text-2xl font-bold tracking-tight text-slate-900">BriefReady</h1>
             {result && !result.report.noContext && (
-              <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-700 ring-1 ring-emerald-300">
-                {progressPct}% confirmed
-              </span>
+              <>
+                <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-700 ring-1 ring-emerald-300">
+                  {progressPct}% confirmed
+                </span>
+                <span title={`Detected domain: ${result.domain}`}
+                  className="rounded-full bg-indigo-100 px-2.5 py-0.5 text-[10px] font-semibold text-indigo-700 ring-1 ring-indigo-300">
+                  {getDomainName(result.domain as DomainId)}
+                </span>
+                {session && session.messages.length > 1 && (
+                  <span title="Multiple client messages consolidated into one brief"
+                    className="rounded-full bg-sky-100 px-2.5 py-0.5 text-[10px] font-semibold text-sky-700 ring-1 ring-sky-300">
+                    thread · {session.messages.length}
+                  </span>
+                )}
+              </>
             )}
           </div>
           <p className="mt-0.5 text-xs text-slate-600">
@@ -159,8 +221,35 @@ export default function App() {
         </div>
       )}
 
+      {/* Reconciliation summary after a client follow-up */}
+      {lastRecon && lastRecon.added.length + lastRecon.resolved.length + lastRecon.contradictions.length > 0 && (
+        <div className="mt-3 flex flex-wrap gap-2 text-[11px]">
+          {lastRecon.added.length > 0 && (
+            <span className="rounded-full bg-indigo-50 px-2.5 py-1 font-medium text-indigo-700 ring-1 ring-indigo-200">
+              +{lastRecon.added.length} new finding{lastRecon.added.length !== 1 ? 's' : ''}
+            </span>
+          )}
+          {lastRecon.resolved.length > 0 && (
+            <span className="rounded-full bg-emerald-50 px-2.5 py-1 font-medium text-emerald-700 ring-1 ring-emerald-200">
+              ✓ {lastRecon.resolved.length} resolved
+            </span>
+          )}
+          {lastRecon.contradictions.length > 0 && (
+            <span className="rounded-full bg-rose-50 px-2.5 py-1 font-medium text-rose-700 ring-1 ring-rose-200">
+              ⚠ {lastRecon.contradictions.length} contradiction{lastRecon.contradictions.length !== 1 ? 's' : ''} to reconcile
+            </span>
+          )}
+          {lastRecon.pendingQuestions.length > 0 && (
+            <span className="rounded-full bg-slate-50 px-2.5 py-1 font-medium text-slate-600 ring-1 ring-slate-200">
+              {lastRecon.pendingQuestions.length} question{lastRecon.pendingQuestions.length !== 1 ? 's' : ''} still open
+            </span>
+          )}
+        </div>
+      )}
+
       {/* Results */}
       {result && !result.report.noContext && (
+        <>
         <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-5">
           {/* Source */}
           <div className="xl:col-span-2 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -207,6 +296,58 @@ export default function App() {
             )}
           </div>
         </div>
+
+        {/* Client follow-up — continues the thread */}
+        <section className="mt-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div className="mb-1.5 flex items-center justify-between">
+            <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+              Client follow-up
+            </h2>
+            {session && session.messages.length > 1 && (
+              <span className="text-[11px] text-slate-500">
+                {session.messages.length} messages in this thread
+              </span>
+            )}
+          </div>
+          <p className="mb-2 text-xs text-slate-600">
+            The client replies to one of your questions? Paste their reply and BriefReady folds it into the same brief — resolving open items, adding new findings, and flagging contradictions.
+          </p>
+          <textarea
+            value={followUpInput}
+            onChange={(e) => setFollowUpInput(e.target.value)}
+            rows={2}
+            disabled={!session}
+            placeholder={'e.g. "We are on Netlify, deploy by Friday, and yes please include a blog section."'}
+            className="w-full resize-y rounded-xl border border-slate-200 p-3 text-sm outline-none focus:ring-2 focus:ring-sky-300 disabled:cursor-not-allowed disabled:opacity-40"
+          />
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            {bundledReplies.length > 0 && (
+              <>
+                <span className="text-[11px] font-medium text-slate-500">Try a bundled reply:</span>
+                {bundledReplies.map((r) => (
+                  <button key={r.label} type="button" disabled={followUpBusy}
+                    onClick={() => { setFollowUpInput(r.input); addFollowUp(r.input); }}
+                    className="rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-xs font-medium text-sky-700 hover:border-sky-300 hover:bg-sky-100 disabled:opacity-40">
+                    {r.label}
+                  </button>
+                ))}
+              </>
+            )}
+            {provider === 'mock' && bundledReplies.length === 0 && (
+              <span className="text-[11px] text-slate-500">
+                Sample mode can only analyse bundled examples — type a reply and switch to <strong>LLM API</strong> to analyse it.
+              </span>
+            )}
+          </div>
+          <div className="mt-2 flex justify-end">
+            <button type="button" disabled={!session || followUpBusy || !followUpInput.trim()}
+              onClick={() => addFollowUp(followUpInput)}
+              className="rounded-xl bg-sky-700 px-4 py-1.5 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 disabled:cursor-not-allowed disabled:opacity-40">
+              {followUpBusy ? 'Consolidating…' : 'Add to brief'}
+            </button>
+          </div>
+        </section>
+        </>
       )}
       <footer className="mt-8 border-t border-slate-200 pt-3 text-center text-[11px] text-slate-500">
         BriefReady · AdiNcorp · {new Date().getFullYear()}
@@ -243,16 +384,21 @@ interface AnalyzeProps {
 
 function AnalyzeView({ brief, questions, clientMessage, findings, vagueHits, resolved, onResolve, onPin, onCopy, copiedId }: AnalyzeProps) {
   const [filter, setFilter] = useState<Filter>('all');
-  const openItems = findings.filter((f) => f.status !== 'Confirmed');
   const resolvedCount = Object.keys(resolved).length;
 
-  const confirmedCount = brief.sections.flatMap((s) => s.fields).filter((f: BriefField) => f.status === 'confirmed').length;
-  const totalCount = brief.sections.flatMap((s) => s.fields).length;
+  // Effective status: a field is "confirmed" if the pipeline confirmed it OR
+  // the user confirmed the backing finding. Open = not confirmed either way.
+  const isConfirmedField = (f: BriefField) =>
+    f.status === 'confirmed' || (f.quoteId !== null && resolved[f.quoteId]?.confirm);
+
+  const confirmedCount = brief.sections.flatMap((s) => s.fields).filter(isConfirmedField).length;
+  const openCount = brief.sections.flatMap((s) => s.fields).length - confirmedCount;
 
   const sectionsWithContent = brief.sections.map((section) => {
     const filtered = section.fields.filter((f: BriefField) => {
-      if (filter === 'open') return f.status !== 'confirmed';
-      if (filter === 'confirmed') return f.status === 'confirmed';
+      const c = isConfirmedField(f);
+      if (filter === 'open') return !c;
+      if (filter === 'confirmed') return c;
       return true;
     });
     return { ...section, filtered };
@@ -269,7 +415,7 @@ function AnalyzeView({ brief, questions, clientMessage, findings, vagueHits, res
       {/* Quick stats */}
       <div className="grid grid-cols-4 gap-2">
         <Stat label="Confirmed" value={confirmedCount} color="bg-emerald-100 text-emerald-700 ring-emerald-300" />
-        <Stat label="Open" value={openItems.length} color="bg-amber-100 text-amber-700 ring-amber-300" />
+        <Stat label="Open" value={openCount} color="bg-amber-100 text-amber-700 ring-amber-300" />
         <Stat label="Questions" value={questions.length} color="bg-slate-100 text-slate-700 ring-slate-300" />
         <Stat label="Resolved" value={resolvedCount} color="bg-violet-100 text-violet-700 ring-violet-300" />
       </div>
@@ -278,7 +424,7 @@ function AnalyzeView({ brief, questions, clientMessage, findings, vagueHits, res
       <div>
         <div className="mb-2 flex items-center justify-between">
           <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-600">
-            Findings ({totalCount})
+            Findings ({findings.length})
           </h3>
           <div className="flex gap-1">
             {(['all', 'open', 'confirmed'] as const).map((f) => (
@@ -347,7 +493,7 @@ function AnalyzeView({ brief, questions, clientMessage, findings, vagueHits, res
       {/* Questions */}
       <div>
         <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-600">
-          Questions to ask <span className="font-normal normal-case text-slate-600">({questions.length}{openItems.length > 0 ? ` · ${openItems.length} unresolved` : ''})</span>
+          Questions to ask <span className="font-normal normal-case text-slate-600">({questions.length}{openCount > 0 ? ` · ${openCount} unresolved` : ''})</span>
         </h3>
         {questions.length === 0 ? (
           <p className="rounded-lg bg-emerald-50 p-3 text-xs text-emerald-700">Every dimension is confirmed. Ready to send.</p>

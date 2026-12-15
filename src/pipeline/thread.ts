@@ -38,7 +38,7 @@ export interface PipelineResult {
 
 /** Run the full pipeline inline (avoids importing from ./index which re-exports this module). */
 async function runPipelineForThread(provider: FindingProvider, text: string): Promise<PipelineResult> {
-  const { checklist: domainChecklist, lexicon: domainLexicon } = resolveDomain(text);
+  const { domain, checklist: domainChecklist, lexicon: domainLexicon } = resolveDomain(text);
   const sourceBuffer = new SourceBuffer(text, domainLexicon);
   sourceBuffer.validateInput();
   const rawFindings = sourceBuffer.hasContext() ? await provider.extractFindings(text) : [];
@@ -66,7 +66,7 @@ async function runPipelineForThread(provider: FindingProvider, text: string): Pr
     report,
     brief,
     clientMessage: report.noContext ? '' : renderClientMessage(brief),
-    domain: 'generic',
+    domain,
   };
 }
 
