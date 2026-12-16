@@ -145,8 +145,6 @@ The vagueness score uses a small synthetic set. Quote grounding proves presence 
  
 Two live requests failed on 10 December 2026, before category prompting and normalization were added. A synthetic live smoke test passed on 16 December through the local Render server. This single successful request confirms the path works for that input but does not establish provider reliability. See the [current verification report](docs/acceptance-report.md) and the [machine-readable results](docs/verification-results.json).
  
-![ChatAnywhere validation failure](docs/screenshots/live-error.png)
- 
 The relay's JSON-object mode does not enforce an enum constraint. The provider prompt now lists permitted category names and normalizes common variants before validation; quote grounding remains strict.
  
 ## Known limitations
@@ -161,9 +159,9 @@ The relay's JSON-object mode does not enforce an enum constraint. The provider p
  
 ## Synthetic sample screenshots
  
-![Triage with pinned source quote](docs/screenshots/triage-pinned.png)
-![Editable brief with To be confirmed fields](docs/screenshots/brief.png)
-![Ranked questions and client message](docs/screenshots/questions.png)
+![Round 3 triage with pinned source quote](docs/screenshots/triage-round3.png)
+![Round 3 editable brief with To be confirmed fields](docs/screenshots/brief-round3.png)
+![Round 3 ranked questions and client message](docs/screenshots/questions-round3.png)
  
 ## AI disclosure
  

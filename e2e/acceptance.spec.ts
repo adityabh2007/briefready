@@ -118,10 +118,10 @@ test('downloads the brief as markdown and captures screenshots', async ({ page }
   await page.getByRole('button', { name: 'Vague one-line DM' }).click();
   await field(page, 'website').getByRole('button', { name: 'pin' }).click();
   await expect(page.locator('[data-hl="quote"]').first()).toBeInViewport();
-  await page.screenshot({ path: 'docs/screenshots/triage-pinned.png', fullPage: true });
+  await page.screenshot({ path: 'docs/screenshots/triage-round3.png', fullPage: true });
 
   await page.getByRole('button', { name: 'Email brief snippet' }).click();
-  await page.screenshot({ path: 'docs/screenshots/brief.png', fullPage: true });
+  await page.screenshot({ path: 'docs/screenshots/brief-round3.png', fullPage: true });
 
   // The blob download registers as an event; start the wait and store the
   // click before resolving, then await both.
@@ -136,5 +136,5 @@ test('downloads the brief as markdown and captures screenshots', async ({ page }
   expect(markdown).toContain('## Ready-to-send client message');
 
   await page.getByRole('button', { name: 'Self-contradicting email' }).click();
-  await page.screenshot({ path: 'docs/screenshots/questions.png', fullPage: true });
+  await page.screenshot({ path: 'docs/screenshots/questions-round3.png', fullPage: true });
 });
