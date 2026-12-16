@@ -18,7 +18,7 @@ import type {
   VerifiedFinding,
   FindingProvider,
 } from './types';
-import { assembleFindings, renderClientMessage, toField } from './assembler';
+import { assembleFindings, rankQuestions, renderClientMessage, toField } from './assembler';
 import { SourceBuffer } from './sourceBuffer';
 import { runGuardrail } from './guardrail';
 import { resolveDomain, type VaguenessHit } from './vagueness';
@@ -150,8 +150,9 @@ export function reconcileFindings(
     existingFindings.push(q.finding);
   }
 
-  // Track which existing findings were matched
-  const matchedIds = new Set<number>();
+  // Existing findings that a follow-up upgraded to confirmed — their stale
+  // clarification_question must drop out of the re-ranked question list.
+  const upgradedExisting: VerifiedFinding[] = [];
 
   for (const incomingFinding of incoming) {
     const match = findMatch(incomingFinding, existingFindings);
@@ -161,8 +162,6 @@ export function reconcileFindings(
       added.push(incomingFinding);
       continue;
     }
-
-    matchedIds.add(match.id);
 
     // Find the brief field corresponding to the matched finding
     const existingField = findFieldForFinding(existing, match);
@@ -179,6 +178,9 @@ export function reconcileFindings(
       existingField.status = 'confirmed';
       existingField.quoteId = incomingFinding.id;
       resolved.push(incomingFinding);
+      // The original finding (e.g. "budget is to_be_confirmed") is now covered
+      // by the confirmed one, so it should no longer raise its own question.
+      upgradedExisting.push(match);
     } else if (
       existingField.status === 'confirmed' &&
       incomingIsConfirmed &&
@@ -197,6 +199,17 @@ export function reconcileFindings(
       section.fields.push(toField(finding));
     }
   }
+
+  // Re-rank the question list so it tracks the reconciled brief: findings a
+  // follow-up upgraded to confirmed no longer raise questions, and any newly
+  // added open findings do. This keeps brief.questions (the "Questions to ask"
+  // panel and the copy-all client message) consistent with the fields.
+  const upgradedIds = new Set(upgradedExisting.map((f) => f.id));
+  const finalFindings: VerifiedFinding[] = [
+    ...existingFindings.filter((f) => !upgradedIds.has(f.id)),
+    ...added,
+  ];
+  existing.questions = rankQuestions(finalFindings);
 
   // Collect pending questions from the (in-place mutated) existing brief.
   const pendingQuestions: string[] = [];
