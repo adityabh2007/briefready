@@ -13,7 +13,7 @@ Paste a client's first message (DM, email or brief snippet) and get:
 The ‘zero-assumption’ rule means that suggestions are made by the language model but only validated findings are output.
  
 > Repository: https://github.com/adityabh2007/briefready · License: MIT
-> Final commit: `2ed0ae122bb03dfdb1f23b005d934848c2ee8077` · CI run for that commit: [CI_RUN](https://github.com/adityabh2007/briefready/actions/runs/48494667451)
+> Final commit: <sub>set the full 40-character SHA of the pushed round-3 commit, plus its CI run link, after pushing.</sub> The round-2 reference commit and its CI run are superseded by this round's changes and no longer exist on the branch.
  
 ## Run
  
@@ -65,7 +65,7 @@ In Render's dashboard, import the `render.yaml` Blueprint and set `LLM_API_KEY` 
  
 Because the browser always calls the same-origin `/api/llm` path, moving between hosts requires only changing environment variables.
  
-**Deployment status:** `<DEPLOYED_URL or "not deployed">`. Abuse protection on the public endpoint: `<DESCRIBE per-IP rate limit / usage cap, or state that none exists>`.
+**Deployment status:** not deployed. No public URL exists yet; the app is verified locally via the Render Blueprint (`render.yaml`). Abuse protection on the public endpoint: none of our own. The static bundle is unauthenticated and the LLM route is a shared-key relay, so the only protection is the relay's shared quota, which returns HTTP 429 when exhausted. There is no per-IP rate limit or per-user usage cap.
  
 ## Privacy
  

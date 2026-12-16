@@ -125,11 +125,12 @@ export default function App() {
   return (
     <main className="mx-auto max-w-7xl px-4 py-4">
       {/* Header */}
-      <header className="mb-5 flex items-center justify-between">
+      <header className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-3">
             <h1 className="text-2xl font-bold tracking-tight text-slate-900">BriefReady</h1>
             {result && !result.report.noContext && (
+              <span className="flex flex-wrap items-center gap-2">
               <>
                 <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-700 ring-1 ring-emerald-300">
                   {progressPct}% confirmed
@@ -145,6 +146,7 @@ export default function App() {
                   </span>
                 )}
               </>
+              </span>
             )}
           </div>
           <p className="mt-0.5 text-xs text-slate-600">
@@ -301,7 +303,7 @@ export default function App() {
         {/* Client follow-up — continues the thread */}
         <section className="mt-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
           <div className="mb-1.5 flex items-center justify-between">
-            <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+            <h2 id="client-followup" className="text-xs font-semibold uppercase tracking-wide text-slate-600">
               Client follow-up
             </h2>
             {session && session.messages.length > 1 && (
@@ -318,6 +320,7 @@ export default function App() {
             onChange={(e) => setFollowUpInput(e.target.value)}
             rows={2}
             disabled={!session}
+            aria-labelledby="client-followup"
             placeholder={'e.g. "We are on Netlify, deploy by Friday, and yes please include a blog section."'}
             className="w-full resize-y rounded-xl border border-slate-200 p-3 text-sm outline-none focus:ring-2 focus:ring-sky-300 disabled:cursor-not-allowed disabled:opacity-40"
           />
@@ -376,7 +379,8 @@ function downloadBrief(brief: AssembledBrief, clientMessage: string) {
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
-  URL.revokeObjectURL(url);
+  // Revoke after the download has registered; revoking synchronously cancels it.
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 /* ═══════════════════════════════════════════════════════════
@@ -464,12 +468,12 @@ function AnalyzeView({ brief, questions, clientMessage, findings, vagueHits, res
                   const fieldResolved = field.quoteId !== null ? resolved[field.quoteId] : undefined;
                   const isConfirmed = fieldResolved ? fieldResolved.confirm : field.status === 'confirmed';
                   return (
-                    <div key={field.key}
+                    <div key={field.key} data-testid="finding-field"
                       className="group flex items-start gap-2 rounded-md bg-white px-2.5 py-2 text-xs ring-1 ring-slate-100">
                       <StatusBadge status={fieldResolved ? (fieldResolved.confirm ? 'confirmed' : 'unclear') : field.status} />
                       <div className="min-w-0 flex-1">
                         <div className="font-medium text-slate-700">{field.label}</div>
-                        <div className={`mt-0.5 truncate text-xs ${isConfirmed ? 'text-slate-400' : 'text-slate-700'}`}>
+                        <div className={`mt-0.5 truncate text-xs ${isConfirmed ? 'text-slate-500' : 'text-slate-700'}`}>
                           {fieldResolved ? fieldResolved.value : (field.value || '—')}
                         </div>
                         {finding?.exact_quote && (
