@@ -324,6 +324,19 @@ export default function App() {
             placeholder={'e.g. "We are on Netlify, deploy by Friday, and yes please include a blog section."'}
             className="w-full resize-y rounded-xl border border-slate-200 p-3 text-sm outline-none focus:ring-2 focus:ring-sky-300 disabled:cursor-not-allowed disabled:opacity-40"
           />
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">
+            <p>
+              {provider === 'mock'
+                ? 'Sample mode only analyzes bundled replies. Use LLM API for a custom reply.'
+                : 'Custom replies are sent to the configured LLM provider for analysis.'}
+            </p>
+            {provider === 'mock' && (
+              <button type="button" onClick={() => setProvider('llm')}
+                className="shrink-0 font-semibold text-emerald-700 hover:underline">
+                Switch to LLM API
+              </button>
+            )}
+          </div>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             {bundledReplies.length > 0 && (
               <>
@@ -336,11 +349,6 @@ export default function App() {
                   </button>
                 ))}
               </>
-            )}
-            {provider === 'mock' && bundledReplies.length === 0 && (
-              <span className="text-[11px] text-slate-500">
-                Sample mode can only analyse bundled examples — type a reply and switch to <strong>LLM API</strong> to analyse it.
-              </span>
             )}
           </div>
           <div className="mt-2 flex justify-end">
@@ -427,6 +435,28 @@ function AnalyzeView({ brief, questions, clientMessage, findings, vagueHits, res
     for (const f of findings) m.set(f.id, f);
     return m;
   }, [findings]);
+
+  function renderQuestion(q: AnalyzeProps['questions'][number]) {
+    return (
+      <li key={q.id} className="group flex items-start gap-2 rounded-lg bg-slate-50 px-2.5 py-2">
+        <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-slate-800 text-[10px] font-bold text-white">{q.id}</span>
+        <div className="min-w-0 flex-1">
+          <p className="text-xs text-slate-800">{q.finding.clarification_question}</p>
+          {q.finding.exact_quote && (
+            <p className="mt-0.5 text-[10px] text-slate-600">
+              <button onClick={() => q.finding.span && onPin(q.finding.id)} className="font-mono hover:text-emerald-700 hover:underline">
+                &ldquo;{q.finding.exact_quote}&rdquo;
+              </button>
+            </p>
+          )}
+        </div>
+        <button onClick={() => onCopy(q.finding.clarification_question!, q.id)}
+          className="shrink-0 rounded px-1.5 py-0.5 text-[10px] text-slate-600 opacity-0 group-hover:opacity-100 hover:bg-slate-100">
+          {copiedId === q.id ? '✓' : 'copy'}
+        </button>
+      </li>
+    );
+  }
 
   return (
     <div className="space-y-5">
@@ -516,27 +546,21 @@ function AnalyzeView({ brief, questions, clientMessage, findings, vagueHits, res
         {questions.length === 0 ? (
           <p className="rounded-lg bg-emerald-50 p-3 text-xs text-emerald-700">Every dimension is confirmed. Ready to send.</p>
         ) : (
-          <ol className="max-h-[28vh] space-y-1.5 overflow-y-auto pr-1">
-            {questions.map((q) => (
-              <li key={q.id} className="flex items-start gap-2 rounded-lg bg-slate-50 px-2.5 py-2 group">
-                <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-slate-800 text-[10px] font-bold text-white">{q.id}</span>
-                <div className="min-w-0 flex-1">
-                  <p className="text-xs text-slate-800">{q.finding.clarification_question}</p>
-                  {q.finding.exact_quote && (
-                    <p className="mt-0.5 text-[10px] text-slate-600">
-                      <button onClick={() => q.finding.span && onPin(q.finding.id)} className="font-mono hover:text-emerald-700 hover:underline">
-                        &ldquo;{q.finding.exact_quote}&rdquo;
-                      </button>
-                    </p>
-                  )}
-                </div>
-                <button onClick={() => onCopy(q.finding.clarification_question!, q.id)}
-                  className="shrink-0 rounded px-1.5 py-0.5 text-[10px] text-slate-600 opacity-0 group-hover:opacity-100 hover:bg-slate-100">
-                  {copiedId === q.id ? '✓' : 'copy'}
-                </button>
-              </li>
-            ))}
-          </ol>
+          <>
+            <ol className="max-h-[28vh] space-y-1.5 overflow-y-auto pr-1">
+              {questions.slice(0, 5).map((q) => renderQuestion(q))}
+            </ol>
+            {questions.length > 5 && (
+              <details className="mt-2 rounded-lg border border-slate-200 px-3 py-2">
+                <summary className="cursor-pointer text-xs font-medium text-slate-600 hover:text-slate-900">
+                  Show {questions.length - 5} more questions
+                </summary>
+                <ol className="mt-2 max-h-[28vh] space-y-1.5 overflow-y-auto pr-1">
+                  {questions.slice(5).map((q) => renderQuestion(q))}
+                </ol>
+              </details>
+            )}
+          </>
         )}
       </div>
 
