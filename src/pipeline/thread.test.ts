@@ -1,10 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { reconcileFindings, ThreadSession, type PipelineResult } from './thread';
 import type { AssembledBrief, BriefField, Category, FindingStatus, VerifiedFinding } from './types';
-import { SourceBuffer } from './sourceBuffer';
-import { MockProvider } from './providers/fixture';
-import { runGuardrail } from './guardrail';
-import { assembleFindings, renderClientMessage } from './assembler';
+import { runPipeline, MockProvider } from './index';
 
 // ── Helpers ────────────────────────────────────────────────────────────
 
@@ -120,37 +117,7 @@ describe('ThreadSession', () => {
   const EMAIL_BRIEF = 'Subject: Landing page for our product launch\n\nHi Aditya,\n\nWe\'re launching a new SaaS product on the 15th of next month and need a landing page by then. The page should show a hero section, a pricing table with 3 tiers, and an email capture form. I will send all copy and the logo by Friday. We\'re using Netlify. Budget is around $2,000. Please keep it fast and mobile friendly.';
 
   async function buildResult(text: string): Promise<PipelineResult> {
-    const provider = new MockProvider();
-    const sourceBuffer = new SourceBuffer(text);
-    sourceBuffer.validateInput();
-    const rawFindings = sourceBuffer.hasContext()
-      ? await provider.extractFindings(text)
-      : [];
-    const verified = rawFindings.map((f, i) => ({ ...f, id: i } as any));
-    const report = runGuardrail(sourceBuffer, verified as any);
-    if (!report.noContext) {
-      const checklistKeys = ['page_count', 'content_owner', 'host_provider', 'deadline', 'acceptance_criteria', 'budget', 'revision_rounds', 'success_metric'];
-      for (const key of checklistKeys) {
-        if (report.findings.some((f: any) => f.item_key === key)) continue;
-        const item = { page_count: { category: 'Deliverables', label: 'Page / screen count', question: 'How many pages does this need?' }, content_owner: { category: 'Responsibilities', label: 'Content owner', question: 'Who provides the content?' }, host_provider: { category: 'Constraints', label: 'Hosting / platform', question: 'Where will this be hosted?' }, deadline: { category: 'DatesAndTimeline', label: 'Deadline', question: 'What is the firm delivery date?' }, acceptance_criteria: { category: 'Features', label: 'Acceptance criteria', question: 'What does "done" look like?' }, budget: { category: 'Constraints', label: 'Budget', question: 'What is the budget range?' }, revision_rounds: { category: 'Constraints', label: 'Revision rounds', question: 'How many revision rounds are included?' }, success_metric: { category: 'Features', label: 'Success metric', question: 'How will you measure success?' } }[key] as any;
-        report.findings.push({
-          id: report.findings.length, category: item.category, status: 'Missing',
-          exact_quote: null, span: null, item_key: key,
-          risk_note: item.label + ': not verified; please confirm',
-          clarification_question: item.question,
-        } as any);
-      }
-    }
-    const brief = assembleFindings(report.findings, report.droppedCount);
-    return {
-      source: text,
-      sourceBuffer,
-      vagueHits: sourceBuffer.vagueHits(),
-      report,
-      brief,
-      clientMessage: report.noContext ? '' : renderClientMessage(brief),
-      domain: 'generic',
-    };
+    return runPipeline(new MockProvider(), text);
   }
 
   it('starts with an initial message', async () => {

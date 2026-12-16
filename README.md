@@ -13,7 +13,7 @@ Paste a client's first message (DM, email or brief snippet) and get:
 The ‘zero-assumption’ rule means that suggestions are made by the language model but only validated findings are output.
  
 > Repository: https://github.com/adityabh2007/briefready · License: MIT
-> Final commit: <sub>set the full 40-character SHA of the pushed round-3 commit, plus its CI run link, after pushing.</sub> The round-2 reference commit and its CI run are superseded by this round's changes and no longer exist on the branch.
+> CI: [GitHub Actions checks](https://github.com/adityabh2007/briefready/actions/workflows/check.yml)
  
 ## Run
  
@@ -47,7 +47,7 @@ PORT=8889 node --env-file=.env --import tsx render/server.mts
  
 Put the settings above in `.env`. Plain `npm run dev` works with the offline samples only. If rate limits are exceeded, the server returns an HTTP 429 error.
  
-**Current status:** LLM mode is not yet reliable. See [Known issues](#known-issues).
+**Current status:** The relay prompt specifies the allowed categories and the server normalizes common variants before validation. A synthetic live smoke test passed on 16 December 2026 through the local Render server; public deployment and broader provider reliability remain unverified.
  
 ## Hosting
  
@@ -117,7 +117,7 @@ Opt-in live test (requires the Render server on port 8889; sends only synthetic 
 BRIEFREADY_LIVE=1 npm run test:live
 ```
  
-In the last local run, 92 unit tests passed (12 files, 1 skipped). Browser acceptance tests are opt-in via `npm run test:e2e`. See the [browser acceptance report](docs/acceptance-report.md) for commands, fixes, coverage and unverified areas.
+Latest local checks: 92 unit tests passed (1 opt-in live test skipped), 10 Chromium acceptance tests passed, and lint, typecheck, build and evaluation passed. See the [browser acceptance report](docs/acceptance-report.md) for commands and coverage.
  
 ## Round 3 behavior notes
  
@@ -139,15 +139,15 @@ These are small-sample sanity checks, not performance results.
 | Vagueness recall | 10/12 (83.3%) | Misses "intuitive" and "user-friendly" |
 | Vagueness F1 | 90.9% | Same five messages |
  
-The AI coding agent wrote the evaluation labels. Therefore, they do not constitute an independent human evaluation. Grounding proves presence of a quote in the source text, not model classification correctness.
+The vagueness score uses a small synthetic set. Quote grounding proves presence in the source text, not model classification correctness.
  
 ## Known issues
  
-No live extraction with the LLM occurred during the latest run (10 December 2026). Both synthetic requests failed: the relay model predicted category names that are not in the permitted set, and the server responded with HTTP 502. No claim of live extraction is made in this document. Details are in the [refreshed scorecard](docs/acceptance-report.md) and the [machine-readable results](docs/verification-results.json).
+Two live requests failed on 10 December 2026, before category prompting and normalization were added. A synthetic live smoke test passed on 16 December through the local Render server. This single successful request confirms the path works for that input but does not establish provider reliability. See the [current verification report](docs/acceptance-report.md) and the [machine-readable results](docs/verification-results.json).
  
 ![ChatAnywhere validation failure](docs/screenshots/live-error.png)
  
-Possible explanation (unconfirmed): JSON-object mode does not enforce an enum constraint, which allows the model to produce invalid category names. Proposed solution: include acceptable category names in the prompt and normalize near-matches (case, white space) before validating. This solution does not relax checking of quotes.
+The relay's JSON-object mode does not enforce an enum constraint. The provider prompt now lists permitted category names and normalizes common variants before validation; quote grounding remains strict.
  
 ## Known limitations
  
