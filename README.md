@@ -1,4 +1,4 @@
-# BriefReady — Round 2 MVP
+# BriefReady — Round 3
  
 Built by AdiNcorp. A clearer start to every project.
 BriefReady is a scoping tool used to extract client requirements from informal requests. It never guesses the answers.
@@ -7,6 +7,8 @@ Paste a client's first message (DM, email or brief snippet) and get:
 - Each audit finding, whether Confirmed or Unclear, is supported by a quote from the source message.
 - An editable brief containing only facts is generated, based on five fields: Deliverables, Features, Constraints, Dates & timeline, Responsibilities. For any unpopulated fields, ‘To be confirmed’ is displayed.
 - A list of prioritized questions is generated, as well as a client message with copy to clipboard and markdown download functionality.
+- **Thread consolidation** (Round 3): when the client replies to a question, paste the reply and BriefReady folds it into the same brief — resolving open items, adding new findings, and flagging contradictions.
+- **Domain scoping** (Round 3): the pipeline detects the project type (web, mobile, e-commerce, brand) and layers domain-specific checklist items and vague terms on top of the base set.
  
 The ‘zero-assumption’ rule means that suggestions are made by the language model but only validated findings are output.
  
@@ -115,13 +117,15 @@ Opt-in live test (requires the Render server on port 8889; sends only synthetic 
 BRIEFREADY_LIVE=1 npm run test:live
 ```
  
-In the last local run, 57 unit tests and 8 browser tests passed. See the [browser acceptance report](docs/acceptance-report.md) for commands, fixes, coverage and unverified areas.
+In the last local run, 92 unit tests passed (12 files, 1 skipped). Browser acceptance tests are opt-in via `npm run test:e2e`. See the [browser acceptance report](docs/acceptance-report.md) for commands, fixes, coverage and unverified areas.
  
-## Round 2 behavior notes
+## Round 3 behavior notes
  
 **Unclear findings.** A finding of ‘Unclear’ which can be backed by a quote is logged in the audit; the brief value is left blank, marked ‘To be confirmed’. Quotes can provide context as to why a point is unclear, without justifying brief values. Finding quotes which can’t be located in the original source are excluded and added to the count.
  
-**Export.** The brief can be downloaded via the **Download brief (.md)** button. This includes confirmed brief values, as well as any unconfirmed, edited values, the ranked questions and the message to the client. The file is generated in the browser using a Blob.
+**Export.** The brief can be downloaded via the **Download .md** button. This includes confirmed brief values, any unconfirmed (edited) values, the ranked questions and the message to the client. The file is generated in the browser using a Blob.
+ 
+**Thread consolidation.** A client reply is reconciled against the current brief: findings are matched by `item_key` (checklist items), by category + quote overlap (free-form), and two confirmed findings with different content are flagged as a contradiction. Resolving an open field with a confirmed reply upgrades it; the question list is re-ranked so resolved questions drop out and new open ones appear. The offline sample set includes one bundled reply (on the Email-brief sample) so the thread feature is demonstrable with no network or login.
  
 ## Evaluation (sanity baseline)
  
@@ -148,9 +152,9 @@ Possible explanation (unconfirmed): JSON-object mode does not enforce an enum co
 ## Known limitations
  
 - Verification checks presence, not classification of a quote. Manual review is required for all findings.
-- One message at a time; no thread tracking or reply reconciliation.
+- Thread consolidation (Round 3) matches findings across messages by item_key, quote overlap, and category; it does not model free-form multi-turn dialogue beyond a reply-to-question.
 - The vagueness vocabulary is English-first.
-- Domain specific issues such as payment or pickup/delivery methods do not trigger design questions yet.
+- Domain detection (Round 3) is keyword-based and covers web, mobile, e-commerce, and brand; niche verticals (logistics, fintech, healthcare, etc.) fall back to the generic checklist.
 - The free tier relay has a very low rate limit and is blocked easily. Retry with exponential backoff, caching or queueing is required.
 - Browser testing was limited to Chromium. Verification with other browsers, physical devices, screen readers and native tooltips was not conducted. Only serious/critical errors reported by the Axe tool were addressed, which do not constitute a full accessibility audit.
 - No-context detection, token estimation and the non-English notice are heuristics.

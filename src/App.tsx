@@ -12,6 +12,7 @@ import {
 } from '@/pipeline';
 import type { FindingProvider } from '@/pipeline/types';
 import type { PipelineResult, ReconciliationResult, DomainId } from '@/pipeline';
+import { exportBrief } from '@/pipeline/exportBrief';
 import { SegmentedSource } from '@/components/SegmentedSource';
 import type { VerifiedFinding, BriefField, AssembledBrief } from '@/pipeline/types';
 import type { VaguenessHit } from '@/pipeline/vagueness';
@@ -365,6 +366,19 @@ function TabButton({ active, onClick, children }: { active: boolean; onClick: ()
   );
 }
 
+/** Download the brief as a markdown file, built entirely in the browser. */
+function downloadBrief(brief: AssembledBrief, clientMessage: string) {
+  const markdown = exportBrief(brief, {}, clientMessage);
+  const url = URL.createObjectURL(new Blob([markdown], { type: 'text/markdown;charset=utf-8' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'briefready-brief.md';
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
+
 /* ═══════════════════════════════════════════════════════════
    ANALYZE VIEW
    ═══════════════════════════════════════════════════════════ */
@@ -527,9 +541,15 @@ function AnalyzeView({ brief, questions, clientMessage, findings, vagueHits, res
         <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
           <div className="mb-1.5 flex items-center justify-between">
             <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-600">Client message</span>
-            <button onClick={() => onCopy(clientMessage, 'all')} className="rounded px-2 py-0.5 text-[10px] font-medium text-emerald-700 hover:bg-emerald-50">
-              {copiedId === 'all' ? 'Copied ✓' : 'Copy all'}
-            </button>
+            <div className="flex items-center gap-2">
+              <button onClick={() => onCopy(clientMessage, 'all')} className="rounded px-2 py-0.5 text-[10px] font-medium text-emerald-700 hover:bg-emerald-50">
+                {copiedId === 'all' ? 'Copied ✓' : 'Copy all'}
+              </button>
+              <button onClick={() => downloadBrief(brief, clientMessage)}
+                className="rounded bg-emerald-700 px-2 py-0.5 text-[10px] font-semibold text-white hover:bg-emerald-800">
+                Download .md
+              </button>
+            </div>
           </div>
           <pre className="whitespace-pre-wrap rounded-lg bg-white p-2.5 text-[11px] leading-5 text-slate-700 ring-1 ring-slate-100">{clientMessage}</pre>
         </div>
